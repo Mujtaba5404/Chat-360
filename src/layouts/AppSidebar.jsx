@@ -16,8 +16,12 @@ import Logo from "../components/Logo";
 import UserAvatar from "../components/UserAvatar";
 import UserMenu from "../components/UserMenu";
 import WorkspaceAvatar from "../components/WorkspaceAvatar";
-import PLATFORM_ROLES from "../constants/PLATFORM_ROLES";
 import { roleLabel } from "../constants/ROLES";
+import {
+  findUserWorkspace,
+  isSuperAdmin,
+  userWorkspaces,
+} from "../features/workspace/userWorkspaces";
 import { STATUS_META } from "../constants/STATUS";
 import useWorkspacePath from "../hooks/useWorkspacePath";
 import AppSidebarLink from "./AppSidebarLink";
@@ -39,12 +43,16 @@ const WorkspaceSwitcher = ({ collapsed, onNavigate }) => {
   const navigate = useNavigate();
   const toWorkspace = useWorkspacePath();
   const { workspaceId } = useParams();
-  const isSuperAdmin = auth?.platformRole === PLATFORM_ROLES.SUPER_ADMIN;
-  const { data: workspace } = useGetWorkspaceQuery(workspaceId);
-  // Only a super admin can move between workspaces.
-  const { data: workspaces = [] } = useGetAllAdminWorkspacesQuery({
-    enabled: isSuperAdmin,
+  const superAdmin = isSuperAdmin(auth);
+  const membership = findUserWorkspace(auth, workspaceId);
+  const { data: fetched } = useGetWorkspaceQuery(workspaceId);
+  // A user's login already carries the title and color, so show those while it loads.
+  const workspace = fetched ?? membership;
+  // A super admin can open every workspace; a user the ones their login listed.
+  const { data: allWorkspaces = [] } = useGetAllAdminWorkspacesQuery({
+    enabled: superAdmin,
   });
+  const workspaces = superAdmin ? allWorkspaces : userWorkspaces(auth);
 
   const go = (path) => {
     navigate(path);
@@ -74,9 +82,9 @@ const WorkspaceSwitcher = ({ collapsed, onNavigate }) => {
                   <Skeleton h={12} w={110} my={4} />
                 )}
                 <Text size="xs" c="dimmed" truncate>
-                  {isSuperAdmin
+                  {superAdmin
                     ? "Super admin"
-                    : roleLabel(auth?.workspaceRole?.toLowerCase())}
+                    : roleLabel(membership?.role?.toLowerCase())}
                 </Text>
               </div>
               <IconSelector size={14} className={classes.muted} />
@@ -85,12 +93,12 @@ const WorkspaceSwitcher = ({ collapsed, onNavigate }) => {
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
-        {isSuperAdmin && (
+        {(superAdmin || workspaces.length > 1) && (
           <>
             <Menu.Label>Workspaces</Menu.Label>
             {workspaces.map((item) => (
               <Menu.Item
-                key={item._id}
+                key={item.slug}
                 tt="capitalize"
                 leftSection={<WorkspaceAvatar workspace={item} size={18} />}
                 onClick={() => go(`/${item.slug}${HOME_PATH}`)}
@@ -110,7 +118,7 @@ const WorkspaceSwitcher = ({ collapsed, onNavigate }) => {
         >
           Workspace settings
         </Menu.Item>
-        {isSuperAdmin && (
+        {superAdmin && (
           <Menu.Item
             leftSection={<IconUserPlus size={14} />}
             onClick={() => go(toWorkspace("/users?edit=new"))}
@@ -154,10 +162,10 @@ const useNavSections = () => {
 
   if (!workspaceId) return ADMIN_NAV_SECTIONS;
 
-  const isSuperAdmin = auth?.platformRole === PLATFORM_ROLES.SUPER_ADMIN;
-  const sections = visibleNavSections(NAV_SECTIONS, isSuperAdmin);
+  const superAdmin = isSuperAdmin(auth);
+  const sections = visibleNavSections(NAV_SECTIONS, superAdmin);
 
-  return isSuperAdmin ? [ADMIN_EXIT_SECTION, ...sections] : sections;
+  return superAdmin ? [ADMIN_EXIT_SECTION, ...sections] : sections;
 };
 
 const AppSidebar = ({ collapsed = false, onNavigate }) => {

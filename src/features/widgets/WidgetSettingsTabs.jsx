@@ -1,6 +1,8 @@
 import {
+  Anchor,
   ColorInput,
   Group,
+  MultiSelect,
   NumberInput,
   SegmentedControl,
   Select,
@@ -11,7 +13,9 @@ import {
   TextInput,
   Textarea,
 } from "@mantine/core";
+import ImageInput from "../../components/ImageInput";
 import { SettingRow } from "../../components/SettingsSection";
+import WorkspaceLink from "../../components/WorkspaceLink";
 import WIDGET from "../../constants/WIDGET";
 import WORKSPACE from "../../constants/WORKSPACE";
 import LAUNCHER_ICONS from "./launcherIcons";
@@ -52,7 +56,19 @@ const ToggleRow = ({ form, path, label, description }) => (
   </SettingRow>
 );
 
-export const AppearanceTab = ({ form }) => {
+const [HEADER_LOGO, HEADER_AVATAR, BRAND_LOGO] = WIDGET.IMAGES;
+
+/** Picks one of the widget's images; `saved` holds the saved images' URLs. */
+const WidgetImageInput = ({ form, image, saved }) => (
+  <ImageInput
+    label={image.label}
+    description={image.description}
+    savedUrl={saved[image.field]}
+    {...form.getInputProps(`images.${image.field}`)}
+  />
+);
+
+export const AppearanceTab = ({ form, savedImages }) => {
   const { showBranding } = form.values.settings.branding;
 
   return (
@@ -86,17 +102,11 @@ export const AppearanceTab = ({ form }) => {
         />
       </SimpleGrid>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-        <TextInput
-          label="Logo URL"
-          description="Shown in the widget header."
-          placeholder="https://example.com/logo.png"
-          {...form.getInputProps("settings.header.logo")}
-        />
-        <TextInput
-          label="Avatar URL"
-          description="Shown next to the welcome message."
-          placeholder="https://example.com/avatar.png"
-          {...form.getInputProps("settings.header.avatar")}
+        <WidgetImageInput form={form} image={HEADER_LOGO} saved={savedImages} />
+        <WidgetImageInput
+          form={form}
+          image={HEADER_AVATAR}
+          saved={savedImages}
         />
       </SimpleGrid>
       <div>
@@ -120,24 +130,26 @@ export const AppearanceTab = ({ form }) => {
         />
       </div>
       {showBranding && (
-        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
-          <TextInput
-            label="Branding text"
-            withAsterisk
-            maxLength={60}
-            {...form.getInputProps("settings.branding.text")}
+        <>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            <TextInput
+              label="Branding text"
+              withAsterisk
+              maxLength={60}
+              {...form.getInputProps("settings.branding.text")}
+            />
+            <TextInput
+              label="Branding link"
+              placeholder="https://example.com"
+              {...form.getInputProps("settings.branding.url")}
+            />
+          </SimpleGrid>
+          <WidgetImageInput
+            form={form}
+            image={BRAND_LOGO}
+            saved={savedImages}
           />
-          <TextInput
-            label="Branding link"
-            placeholder="https://example.com"
-            {...form.getInputProps("settings.branding.url")}
-          />
-          <TextInput
-            label="Branding logo URL"
-            placeholder="https://example.com/mark.png"
-            {...form.getInputProps("settings.branding.logo")}
-          />
-        </SimpleGrid>
+        </>
       )}
     </Stack>
   );
@@ -336,6 +348,44 @@ export const PrechatTab = ({ form }) => {
       {form.errors.prechatFields && (
         <Text size="xs" c="red">
           {form.errors.prechatFields}
+        </Text>
+      )}
+    </Stack>
+  );
+};
+
+/** Which of the workspace's FAQs (`faqs`) the widget offers, in the picked order. */
+export const FaqsTab = ({ form, faqs, loading }) => {
+  const selected = form.values.settings.faqs;
+  const data = faqs.map((faq) => ({
+    value: faq._id,
+    label: faq.isActive === false ? `${faq.question} (inactive)` : faq.question,
+  }));
+  // A saved FAQ that has since been deleted still shows, so it can be removed.
+  for (const id of selected)
+    if (!faqs.some((faq) => faq._id === id))
+      data.push({ value: id, label: "Deleted FAQ" });
+
+  return (
+    <Stack gap="md">
+      <MultiSelect
+        label="FAQs shown in the widget"
+        description="Visitors can open these answers before starting a chat."
+        placeholder={selected.length ? undefined : "Choose FAQs"}
+        data={data}
+        searchable
+        clearable
+        hidePickedOptions
+        disabled={loading}
+        nothingFoundMessage="No matching FAQs"
+        {...form.getInputProps("settings.faqs")}
+      />
+      {!loading && !faqs.length && (
+        <Text size="sm" c="dimmed">
+          This workspace has no FAQs yet.{" "}
+          <Anchor component={WorkspaceLink} to="/faqs" size="sm">
+            Add FAQs
+          </Anchor>
         </Text>
       )}
     </Stack>

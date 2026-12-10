@@ -1,5 +1,6 @@
 import axios from "axios";
 import { SERVER_URL } from "src/constants/SERVER_URL";
+import { defaultWorkspace } from "src/features/workspace/userWorkspaces";
 
 const api = axios.create({
   // In dev, requests go through the Vite proxy (vite.config.js) so auth cookies stay same-origin
@@ -18,37 +19,23 @@ export const setActiveWorkspace = (slug) => {
 
 export const getActiveWorkspace = () => activeWorkspace;
 
-const storedSlug = () => {
+const storedAuth = () => {
   try {
-    return JSON.parse(localStorage.getItem("auth"))?.slug;
+    return JSON.parse(localStorage.getItem("auth"));
   } catch {
-    return undefined;
-  }
-};
-
-/** Prefixes a workspace-scoped route with the active workspace slug: `${slug}/${path}`. */
-export const workspaceUrl = (path = "") => {
-  const slug = activeWorkspace ?? storedSlug();
-
-  return slug ? `${slug}/${path}` : path;
-};
-
-const isSuperAdmin = () => {
-  try {
-    return (
-      JSON.parse(localStorage.getItem("auth"))?.platformRole === "SUPER_ADMIN"
-    );
-  } catch {
-    return false;
+    return null;
   }
 };
 
 /**
- * A workspace resource route. A super admin reaches any workspace through
- * `admin/:slug/...`; a workspace user through `:slug/...`.
+ * Prefixes a workspace-scoped route with the active workspace slug: `${slug}/${path}`.
+ * A super admin and a workspace user use the same `:slug/...` routes.
  */
-export const resourceUrl = (path = "") =>
-  isSuperAdmin() ? `admin/${workspaceUrl(path)}` : workspaceUrl(path);
+export const workspaceUrl = (path = "") => {
+  const slug = activeWorkspace ?? defaultWorkspace(storedAuth())?.slug;
+
+  return slug ? `${slug}/${path}` : path;
+};
 
 // No Authorization header needed — the backend reads the token from the cookie
 api.interceptors.response.use(

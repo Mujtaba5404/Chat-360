@@ -2,10 +2,6 @@ import classes from "./TemplateText.module.css";
 
 const VARIABLE = /(\{\{\s*\w+\s*\}\})/g;
 
-/**
- * Renders a canned response with {{variables}} highlighted.
- * With `values`, known variables are replaced by their (highlighted) values.
- */
 const TemplateText = ({ text, values }) => {
   return text.split(VARIABLE).map((part, index) => {
     if (index % 2 === 0) return part;

@@ -1,7 +1,7 @@
 import { Button, FileButton, Group, Input, Stack, Text } from "@mantine/core";
 import { IconUpload } from "@tabler/icons-react";
-import { useEffect, useMemo } from "react";
 import WORKSPACE from "../constants/WORKSPACE";
+import useObjectUrl from "../hooks/useObjectUrl";
 import formatBytes from "../utils/formatBytes";
 import WorkspaceAvatar from "./WorkspaceAvatar";
 
@@ -20,11 +20,7 @@ const WorkspaceImageInput = ({
   error,
   disabled,
 }) => {
-  const preview = useMemo(
-    () => (value ? URL.createObjectURL(value) : null),
-    [value],
-  );
-  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+  const preview = useObjectUrl(value);
 
   // The avatar follows the unsaved name and color too.
   const shown = {

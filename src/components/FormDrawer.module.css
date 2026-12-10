@@ -1,0 +1,40 @@
+.content {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  min-height: var(--cm-header-h);
+  padding: 0 var(--mantine-spacing-lg);
+  border-bottom: 1px solid var(--cm-border);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fields {
+  flex: 1;
+  padding: var(--mantine-spacing-lg);
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  border-top: 1px solid var(--cm-border);
+  background: var(--cm-bg);
+}

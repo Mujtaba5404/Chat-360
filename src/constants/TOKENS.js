@@ -1,5 +1,4 @@
 export const palette = {
-  // Iris — primary brand color
   brand: [
     "#F0F0FF",
     "#E1E0FE",
@@ -91,16 +90,14 @@ export const typography = {
     "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   fontFamilyMono:
     "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-  // px — xs: meta, sm: body/controls, md: emphasis, lg/xl: titles
   fontSizes: { xs: 12, sm: 13, md: 14, lg: 16, xl: 18 },
   lineHeights: { xs: 1.4, sm: 1.45, md: 1.5, lg: 1.55, xl: 1.6 },
   fontWeights: { regular: 400, medium: 500, semibold: 600 },
   headings: { h1: 20, h2: 16, h3: 14, h4: 13 },
-  // Marketing-style headlines (sign-in screen)
   display: { sm: 28, lg: 34 },
 };
 
-/** 4px-based spacing scale (px) */
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 };
 
 export const radius = { xs: 4, sm: 6, md: 8, lg: 12, xl: 16 };

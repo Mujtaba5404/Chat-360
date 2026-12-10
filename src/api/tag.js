@@ -1,14 +1,14 @@
 import { upperFirst } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showNotification } from "src/notifications/showNotification";
-import api, { getActiveWorkspace, resourceUrl } from ".";
+import api, { getActiveWorkspace, workspaceUrl } from ".";
 
-// Tags of the workspace in the URL — /:slug/tags, or admin/:slug/tags for a super admin.
+// Tags of the workspace in the URL — /:slug/tags.
 
 export const useGetAllTagsQuery = () => {
   return useQuery({
     queryKey: ["tags", getActiveWorkspace(), "all"],
-    queryFn: () => api.get(resourceUrl("tags/all")).then(({ data }) => data),
+    queryFn: () => api.get(workspaceUrl("tags/all")).then(({ data }) => data),
   });
 };
 
@@ -17,7 +17,7 @@ export const useCreateTagMutation = () => {
 
   return useMutation({
     mutationFn: (payload) =>
-      api.post(resourceUrl("tags"), payload).then(({ data }) => data),
+      api.post(workspaceUrl("tags"), payload).then(({ data }) => data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tags"] });
       showNotification({
@@ -38,7 +38,7 @@ export const useUpdateTagMutation = () => {
 
   return useMutation({
     mutationFn: ({ id, ...payload }) =>
-      api.patch(resourceUrl(`tags/${id}`), payload),
+      api.patch(workspaceUrl(`tags/${id}`), payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tags"] });
       showNotification({
@@ -58,7 +58,7 @@ export const useDeleteTagMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id) => api.delete(resourceUrl(`tags/${id}`)),
+    mutationFn: (id) => api.delete(workspaceUrl(`tags/${id}`)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tags"] });
       showNotification({

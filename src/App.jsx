@@ -9,6 +9,7 @@ import NotFound from "./pages/NotFound";
 import { adminRoutes } from "./routes/admin";
 import { cannedResponseRoutes } from "./routes/cannedResponses";
 import { chatRoutes } from "./routes/chat";
+import { faqRoutes } from "./routes/faqs";
 import { tagRoutes } from "./routes/tags";
 import { userRoutes } from "./routes/users";
 import { visitorRoutes } from "./routes/visitors";
@@ -45,6 +46,7 @@ const App = () => (
         {widgetDetailRoutes}
         {websiteRoutes}
         {cannedResponseRoutes}
+        {faqRoutes}
         {tagRoutes}
         {userRoutes}
         {workspaceRoutes}

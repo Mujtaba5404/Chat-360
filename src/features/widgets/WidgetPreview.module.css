@@ -236,6 +236,43 @@
   object-fit: cover;
 }
 
+.faqs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  margin-left: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--w-border);
+  border-radius: 10px;
+  list-style: none;
+
+  & li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-xs);
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  & li + li {
+    border-top: 1px solid var(--w-border);
+  }
+
+  & span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & svg {
+    flex-shrink: 0;
+    color: var(--widget-color);
+  }
+}
+
 .quickReplies {
   display: flex;
   flex-wrap: wrap;

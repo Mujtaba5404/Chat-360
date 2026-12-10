@@ -1,17 +1,16 @@
 import { upperFirst } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showNotification } from "src/notifications/showNotification";
-import api, { getActiveWorkspace, resourceUrl } from ".";
+import api, { getActiveWorkspace, workspaceUrl } from ".";
 import { toCannedPayload, toCannedValues } from "../constants/CANNED_RESPONSE";
 
-// Canned responses of the workspace in the URL — /:slug/canned-responses, or
-// admin/:slug/canned-responses for a super admin.
+// Canned responses of the workspace in the URL — /:slug/canned-responses.
 
 export const useGetAllCannedResponsesQuery = () => {
   return useQuery({
     queryKey: ["canned-responses", getActiveWorkspace(), "all"],
     queryFn: () =>
-      api.get(resourceUrl("canned-responses/all")).then(({ data }) => data),
+      api.get(workspaceUrl("canned-responses/all")).then(({ data }) => data),
   });
 };
 
@@ -19,7 +18,7 @@ export const useCreateCannedResponseMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload) => api.post(resourceUrl("canned-responses"), payload),
+    mutationFn: (payload) => api.post(workspaceUrl("canned-responses"), payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["canned-responses"] });
       showNotification({
@@ -40,7 +39,7 @@ export const useUpdateCannedResponseMutation = () => {
 
   return useMutation({
     mutationFn: ({ id, ...payload }) =>
-      api.patch(resourceUrl(`canned-responses/${id}`), payload),
+      api.patch(workspaceUrl(`canned-responses/${id}`), payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["canned-responses"] });
       showNotification({
@@ -60,7 +59,7 @@ export const useDeleteCannedResponseMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id) => api.delete(resourceUrl(`canned-responses/${id}`)),
+    mutationFn: (id) => api.delete(workspaceUrl(`canned-responses/${id}`)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["canned-responses"] });
       showNotification({
@@ -83,7 +82,7 @@ export const useRecordCannedUsageMutation = () => {
 
   return useMutation({
     mutationFn: (response) =>
-      api.patch(resourceUrl(`canned-responses/${response._id}`), {
+      api.patch(workspaceUrl(`canned-responses/${response._id}`), {
         ...toCannedPayload(toCannedValues(response)),
         usageCount: (response.usageCount ?? 0) + 1,
         lastUsedAt: new Date().toISOString(),

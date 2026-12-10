@@ -3,6 +3,7 @@ import {
   IconBolt,
   IconBuilding,
   IconBuildingCommunity,
+  IconHelpCircle,
   IconMessageChatbot,
   IconMessages,
   IconRadar2,
@@ -52,6 +53,12 @@ export const NAV_SECTIONS = [
         path: "/canned-responses",
         icon: IconBolt,
         description: "Saved replies & shortcuts",
+      },
+      {
+        title: "FAQs",
+        path: "/faqs",
+        icon: IconHelpCircle,
+        description: "Answers to common visitor questions",
       },
       {
         title: "Tags",

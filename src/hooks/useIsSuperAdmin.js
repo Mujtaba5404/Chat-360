@@ -1,5 +1,5 @@
 import { useLocalStorage } from "@mantine/hooks";
-import PLATFORM_ROLES from "../constants/PLATFORM_ROLES";
+import { isSuperAdmin } from "../features/workspace/userWorkspaces";
 
 /** True when the signed-in account is a platform super admin. */
 const useIsSuperAdmin = () => {
@@ -8,7 +8,7 @@ const useIsSuperAdmin = () => {
     getInitialValueInEffect: false,
   });
 
-  return auth?.platformRole === PLATFORM_ROLES.SUPER_ADMIN;
+  return isSuperAdmin(auth);
 };
 
 export default useIsSuperAdmin;

@@ -1,4 +1,3 @@
-// Backend permissions are "<Resource>:<ACTION>", e.g. "Conversation:READ".
 
 export const PERMISSION_ACTIONS = ["CREATE", "READ", "UPDATE", "DELETE"];
 
@@ -23,5 +22,4 @@ export const permissionKey = (resource, action) => `${resource}:${action}`;
 const PERMISSIONS = PERMISSION_RESOURCES.flatMap(({ value }) =>
   PERMISSION_ACTIONS.map((action) => permissionKey(value, action)),
 );
-
 export default PERMISSIONS;

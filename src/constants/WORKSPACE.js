@@ -1,5 +1,6 @@
 import COLORS from "./COLORS";
-import { SERVER_URL } from "./SERVER_URL";
+import { IMAGE_MAX_BYTES, IMAGE_TYPES } from "../utils/imageFileError";
+import uploadUrl, { uploadPath } from "../utils/uploadUrl";
 
 const supported = (key, fallback) => {
   try {
@@ -29,7 +30,7 @@ const LOCALE_CODES = [
   "zh-CN",
 ];
 
-/** Options and defaults for a workspace record (`/:slug`, `admin/workspaces`). */
+/** Options and defaults for a workspace record (`/:slug`, `/workspaces`). */
 const WORKSPACE = {
   DEFAULTS: {
     title: "",
@@ -68,8 +69,8 @@ const WORKSPACE = {
     { value: "201-1000", label: "201–1,000 people" },
     { value: "1000+", label: "1,000+ people" },
   ],
-  IMAGE_TYPES: ["image/png", "image/jpeg", "image/webp", "image/gif"],
-  IMAGE_MAX_BYTES: 2 * 1024 * 1024,
+  IMAGE_TYPES,
+  IMAGE_MAX_BYTES,
   TIMEZONES: ["UTC", ...supported("timeZone", []).filter((z) => z !== "UTC")],
   CURRENCIES: supported("currency", ["USD", "EUR", "GBP", "PKR"]).map(
     (code) => ({ value: code, label: `${code} · ${currencyName.of(code)}` }),
@@ -86,19 +87,10 @@ export const workspaceColor = (workspace) =>
     ? workspace.settings.color
     : WORKSPACE.DEFAULTS.color;
 
-/**
- * Where the workspace's image is served. The backend stores its path on disk
- * ("public\uploads\workspace\x.png"), which it serves under the same path.
- */
-export const workspaceImagePath = (workspace) => {
-  const path = workspace?.image?.filePath;
-  return path ? path.replace(/\\/g, "/").replace(/^\/+/, "") : null;
-};
+/** Where the workspace's image is served. */
+export const workspaceImagePath = (workspace) => uploadPath(workspace?.image);
 
-export const workspaceImageUrl = (workspace) => {
-  const path = workspaceImagePath(workspace);
-  return path ? `${SERVER_URL}${path}` : null;
-};
+export const workspaceImageUrl = (workspace) => uploadUrl(workspace?.image);
 
 export const industryLabel = (value) =>
   WORKSPACE.INDUSTRIES.find((item) => item.value === value)?.label ?? value;
@@ -124,6 +116,18 @@ export const toWorkspaceValues = (workspace) => {
   };
 };
 
+const idOf = (value) => value?._id ?? value;
+
+/**
+ * A saved agent → what the APIs accept: { user, role }, sent as agents[0][user] and
+ * agents[0][role]. GET /:slug populates `user` (with its password hash), so only the id
+ * is kept; an older record may hold a bare user id or user document.
+ */
+const toAgentPayload = (agent) =>
+  agent?.user
+    ? { user: idOf(agent.user), role: agent.role ?? "agent" }
+    : { user: idOf(agent), role: "agent" };
+
 /**
  * Flat form values → the fields the workspace APIs expect. Empty optional fields
  * are left out (the backend rejects "" for email, website and the enums), so
@@ -142,7 +146,9 @@ export const toWorkspacePayload = (values, workspace) => {
     industry: optional(values.industry),
     companySize: optional(values.companySize),
     status: values.status,
-    agents: (workspace?.agents ?? []).map((agent) => agent?._id ?? agent),
+    agents: (workspace?.agents ?? [])
+      .map(toAgentPayload)
+      .filter((agent) => agent.user),
     settings: {
       color: values.color,
       timezone: values.timezone,

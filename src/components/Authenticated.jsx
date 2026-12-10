@@ -3,7 +3,11 @@ import { useLocalStorage } from "@mantine/hooks";
 import { IconBuildingOff } from "@tabler/icons-react";
 import { Navigate, Outlet, useLocation, useParams } from "react-router";
 import { setActiveWorkspace } from "src/api";
-import PLATFORM_ROLES from "src/constants/PLATFORM_ROLES";
+import {
+  defaultWorkspace,
+  findUserWorkspace,
+  isSuperAdmin,
+} from "src/features/workspace/userWorkspaces";
 import { useAppPathname } from "src/hooks/useWorkspacePath";
 
 // The token lives in an httpOnly cookie (JS can't read it), so only the login data is checked here.
@@ -17,18 +21,12 @@ const Authenticated = () => {
   const appPathname = useAppPathname();
   const location = useLocation();
 
-  if (!auth?.id) {
-    const next = encodeURIComponent(location.pathname + location.search);
+  if (!auth?.id) return <Navigate to="/login" replace />;
 
-    return <Navigate to={`/login?next=${next}`} replace />;
-  }
+  const superAdmin = isSuperAdmin(auth);
+  const fallbackWorkspace = defaultWorkspace(auth);
 
-  const isSuperAdmin = auth.platformRole === PLATFORM_ROLES.SUPER_ADMIN;
-
-  // The login response's slug is the user's workspace.
-  const userWorkspace = auth.slug;
-
-  if (!isSuperAdmin && !userWorkspace) {
+  if (!superAdmin && !fallbackWorkspace) {
     return (
       <Center h="100dvh" p="lg">
         <EmptyState
@@ -47,15 +45,19 @@ const Authenticated = () => {
   }
 
   // A super admin moves freely between the admin console (no workspaceId) and any
-  // workspace they open. Everyone else is pinned to their own workspace.
-  if (!isSuperAdmin && userWorkspace !== workspaceId) {
+  // workspace they open. A user stays inside the workspaces their login listed;
+  // anything else (the admin console, someone else's workspace) opens their first one.
+  if (!superAdmin && !findUserWorkspace(auth, workspaceId)) {
     const rest =
       appPathname.startsWith("/admin") || appPathname === "/"
         ? ""
         : appPathname;
 
     return (
-      <Navigate to={`/${userWorkspace}${rest}${location.search}`} replace />
+      <Navigate
+        to={`/${fallbackWorkspace.slug}${rest}${location.search}`}
+        replace
+      />
     );
   }
 

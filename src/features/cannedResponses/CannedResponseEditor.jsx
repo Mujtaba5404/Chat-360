@@ -46,6 +46,7 @@ const CannedResponseEditor = ({ response, responses, onClose }) => {
     () => cleanTags(responses.flatMap((item) => tagNamesOf(item.tags))),
     [responses],
   );
+
   const form = useForm({
     initialValues: toCannedValues(response),
     validate: {

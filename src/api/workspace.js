@@ -7,10 +7,19 @@ import api from ".";
 import { toWorkspaceFormData } from "./workspaceFormData";
 
 // GET /:slug — one workspace's own record (title, description, settings, owner).
+// As in fleet: if it answers with a list, { data: [workspace], meta }, pick this
+// slug's entry; a single record is passed through as is.
 export const useGetWorkspaceQuery = (slug, options = {}) => {
   return useQuery({
     queryKey: ["workspace", slug],
-    queryFn: () => api.get(slug).then(({ data }) => data),
+    queryFn: () =>
+      api
+        .get(slug)
+        .then(({ data }) =>
+          Array.isArray(data?.data)
+            ? (data.data.find((workspace) => workspace.slug === slug) ?? null)
+            : data,
+        ),
     enabled: !!slug,
     ...options,
   });

@@ -16,8 +16,9 @@ import {
   IconMessageChatbot,
   IconWorld,
 } from "@tabler/icons-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { useGetAllFaqsQuery } from "../api/faq";
 import { useGetAllWebsitesQuery } from "../api/website";
 import {
   useCreateWidgetMutation,
@@ -29,11 +30,12 @@ import Page from "../components/Page";
 import StatusBadge from "../components/StatusBadge";
 import WebsiteLogo from "../components/WebsiteLogo";
 import WorkspaceLink from "../components/WorkspaceLink";
-import {
+import WIDGET, {
   isHexColor,
   isUrl,
   toWidgetPayload,
   toWidgetValues,
+  widgetImageUrls,
   widgetWebsiteId,
 } from "../constants/WIDGET";
 import InstallationTab from "../features/widgets/InstallationTab";
@@ -41,12 +43,15 @@ import WidgetPreview from "../features/widgets/WidgetPreview";
 import {
   AppearanceTab,
   BusinessHoursTab,
+  FaqsTab,
   LauncherTab,
   MessagesTab,
   PrechatTab,
 } from "../features/widgets/WidgetSettingsTabs";
 import useFilters from "../hooks/useFilters";
+import useObjectUrl from "../hooks/useObjectUrl";
 import useWorkspacePath from "../hooks/useWorkspacePath";
+import imageFileError from "../utils/imageFileError";
 import { normalizeDomain } from "../utils/validation";
 import classes from "./WidgetEditorPage.module.css";
 
@@ -54,10 +59,12 @@ const EDITOR_BREADCRUMBS = [
   { label: "Widgets", to: "/widgets" },
   { label: "Editor" },
 ];
-const NO_WEBSITES = [];
+const NO_ITEMS = [];
 
 // Which tab holds each validated field, so a failed save reveals the first error.
 const FIELD_TABS = [
+  ["images.", "appearance"],
+  ["settings.faqs", "faqs"],
   ["settings.header.title", "messages"],
   ["settings.header.subtitle", "messages"],
   ["settings.message", "messages"],
@@ -82,7 +89,7 @@ const validate = (values) => {
   const title = values.title.trim();
   const url = (key, value) => {
     if (value.trim() && !isUrl(value.trim()))
-      errors[key] = "Enter a full URL, e.g. https://example.com/image.png";
+      errors[key] = "Enter a full URL, e.g. https://example.com";
   };
   const required = (key, value, label) => {
     if (!value.trim()) errors[key] = `${label} is required`;
@@ -97,8 +104,10 @@ const validate = (values) => {
       errors[`settings.style.${key}`] = "Use a 6-digit hex color, e.g. #2563EB";
   for (const key of ["offsetX", "offsetY"])
     if (!isOffset(style[key])) errors[`settings.style.${key}`] = "Use 0–200 px";
-  url("settings.header.logo", header.logo);
-  url("settings.header.avatar", header.avatar);
+  for (const { field } of WIDGET.IMAGES) {
+    const error = imageFileError(values.images[field]);
+    if (error) errors[`images.${field}`] = error;
+  }
   required("settings.header.title", header.title, "Header title");
   required("settings.header.subtitle", header.subtitle, "Header subtitle");
   required("settings.message.welcome", message.welcome, "Welcome message");
@@ -108,7 +117,6 @@ const validate = (values) => {
   if (branding.showBranding) {
     required("settings.branding.text", branding.text, "Branding text");
     url("settings.branding.url", branding.url);
-    url("settings.branding.logo", branding.logo);
   }
 
   if (settings.preChatForm.enabled) {
@@ -152,6 +160,8 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
   const toWorkspace = useWorkspacePath();
   const createMutation = useCreateWidgetMutation();
   const updateMutation = useUpdateWidgetMutation();
+  const { data: faqs = NO_ITEMS, isLoading: faqsLoading } =
+    useGetAllFaqsQuery();
   const isNew = !widget;
   const [tab, setTab] = useState("appearance");
   const form = useForm({
@@ -167,6 +177,22 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
   const website =
     websites.find((site) => site._id === form.values.website) ??
     (widget?.website?._id ? widget.website : null);
+  const savedImages = useMemo(() => widgetImageUrls(widget), [widget]);
+  const { images } = form.values;
+  const pickedImages = {
+    headerLogo: useObjectUrl(images.headerLogo),
+    headerAvatar: useObjectUrl(images.headerAvatar),
+    brandLogo: useObjectUrl(images.brandLogo),
+  };
+  const previewImages = Object.fromEntries(
+    WIDGET.IMAGES.map(({ field }) => [
+      field,
+      pickedImages[field] ?? savedImages[field],
+    ]),
+  );
+  const previewFaqs = form.values.settings.faqs
+    .map((id) => faqs.find((faq) => faq._id === id))
+    .filter(Boolean);
 
   const submit = form.onSubmit(
     (values) => {
@@ -174,7 +200,10 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
 
       if (isNew) {
         createMutation.mutate(
-          { website: values.website, ...payload },
+          {
+            payload: { website: values.website, ...payload },
+            images: values.images,
+          },
           {
             onSuccess: (data) => {
               const created = data?.data ?? data;
@@ -190,8 +219,14 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
         return;
       }
       updateMutation.mutate(
-        { id: widget._id, ...payload },
-        { onSuccess: () => form.resetDirty() },
+        { id: widget._id, payload, images: values.images },
+        {
+          // The picked images are saved now; the refetched widget shows them.
+          onSuccess: () => {
+            form.setFieldValue("images", WIDGET.NO_IMAGES);
+            form.resetDirty({ ...values, images: WIDGET.NO_IMAGES });
+          },
+        },
       );
     },
     (errors) => setTab(tabFor(Object.keys(errors)[0]) ?? tab),
@@ -273,12 +308,13 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
               <Tabs.Tab value="messages">Messages</Tabs.Tab>
               <Tabs.Tab value="launcher">Launcher</Tabs.Tab>
               <Tabs.Tab value="prechat">Pre-chat form</Tabs.Tab>
+              <Tabs.Tab value="faqs">FAQs</Tabs.Tab>
               <Tabs.Tab value="hours">Business hours</Tabs.Tab>
               <Tabs.Tab value="installation">Installation</Tabs.Tab>
             </Tabs.List>
             <div className={classes.panel}>
               <Tabs.Panel value="appearance">
-                <AppearanceTab form={form} />
+                <AppearanceTab form={form} savedImages={savedImages} />
               </Tabs.Panel>
               <Tabs.Panel value="messages">
                 <MessagesTab form={form} />
@@ -288,6 +324,9 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
               </Tabs.Panel>
               <Tabs.Panel value="prechat">
                 <PrechatTab form={form} />
+              </Tabs.Panel>
+              <Tabs.Panel value="faqs">
+                <FaqsTab form={form} faqs={faqs} loading={faqsLoading} />
               </Tabs.Panel>
               <Tabs.Panel value="hours">
                 <BusinessHoursTab form={form} />
@@ -300,7 +339,11 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
         </form>
 
         <aside className={classes.preview} aria-label="Live preview">
-          <WidgetPreview values={form.values} />
+          <WidgetPreview
+            values={form.values}
+            images={previewImages}
+            faqs={previewFaqs}
+          />
         </aside>
       </div>
     </Page>
@@ -312,9 +355,9 @@ const WidgetEditorPage = () => {
   const { widgetId } = useParams();
   const isNew = widgetId === "new";
   const widgetQuery = useGetWidgetQuery(widgetId);
-  const { data: widgets = NO_WEBSITES, isLoading: widgetsLoading } =
+  const { data: widgets = NO_ITEMS, isLoading: widgetsLoading } =
     useGetAllWidgetsQuery();
-  const { data: websites = NO_WEBSITES, isLoading: websitesLoading } =
+  const { data: websites = NO_ITEMS, isLoading: websitesLoading } =
     useGetAllWebsitesQuery();
 
   if (websitesLoading || widgetsLoading || (!isNew && widgetQuery.isLoading)) {

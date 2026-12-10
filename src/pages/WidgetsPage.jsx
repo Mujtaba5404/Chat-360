@@ -38,6 +38,7 @@ import WorkspaceLink from "../components/WorkspaceLink";
 import WIDGET, {
   toWidgetPayload,
   toWidgetValues,
+  widgetImageFiles,
   widgetWebsiteId,
 } from "../constants/WIDGET";
 import useFilters from "../hooks/useFilters";
@@ -188,7 +189,7 @@ const WebsiteGroup = ({ website, widgets, total, chatOff, ...handlers }) => {
             </Tooltip>
           )}
         </Group>
-        <Button
+        {/* <Button
           component={WorkspaceLink}
           to={`/widgets/new?website=${website._id}`}
           size="xs"
@@ -196,7 +197,7 @@ const WebsiteGroup = ({ website, widgets, total, chatOff, ...handlers }) => {
           leftSection={<IconPlus size={14} />}
         >
           Add widget
-        </Button>
+        </Button> */}
       </div>
 
       {widgets.map((widget) => (
@@ -228,7 +229,6 @@ const WidgetsPage = () => {
   const [status, setStatus] = useState("all");
   const [deleting, setDeleting] = useState(null);
 
-  // Websites of the workspace, plus any a widget points to that the list lacks.
   const websites = [...websiteList];
   for (const widget of widgets) {
     const id = widgetWebsiteId(widget);
@@ -252,7 +252,7 @@ const WidgetsPage = () => {
           widget.title.toLowerCase().includes(search) &&
           (status === "all" || (status === "active") === widget.isActive),
       );
-      // Active widgets first, then most recently updated.
+
       visible.sort(
         (a, b) =>
           b.isActive - a.isActive ||
@@ -268,22 +268,37 @@ const WidgetsPage = () => {
     // While filtering, hide websites with no matching widgets.
     .filter((group) => !isFiltered || group.widgets.length);
 
-  // Round-tripped through the form mapping: the API takes the whole `settings`
-  // object (a partial one resets the rest) and rejects keys it doesn't know.
   const handlers = {
     onToggle: (widget) =>
       updateMutation.mutate({
         id: widget._id,
-        ...toWidgetPayload(toWidgetValues(widget)),
-        isActive: !widget.isActive,
+        payload: {
+          ...toWidgetPayload(toWidgetValues(widget)),
+          isActive: !widget.isActive,
+        },
       }),
-    onDuplicate: (widget) =>
+    // The copy gets its own uploads of the original's images.
+    onDuplicate: async (widget) => {
+      let images;
+      try {
+        images = await widgetImageFiles(widget);
+      } catch {
+        showNotification({
+          title: "Couldn't copy the widget's images",
+          type: "error",
+        });
+        return;
+      }
       createMutation.mutate({
-        website: widgetWebsiteId(widget),
-        ...toWidgetPayload(toWidgetValues(widget)),
-        title: `${widget.title} (copy)`,
-        isActive: false,
-      }),
+        payload: {
+          website: widgetWebsiteId(widget),
+          ...toWidgetPayload(toWidgetValues(widget)),
+          title: `${widget.title} (copy)`,
+          isActive: false,
+        },
+        images,
+      });
+    },
     onDelete: setDeleting,
   };
 

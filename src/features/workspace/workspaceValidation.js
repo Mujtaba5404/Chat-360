@@ -1,15 +1,4 @@
-import WORKSPACE from "../../constants/WORKSPACE";
-import formatBytes from "../../utils/formatBytes";
-
-/** Why a picked image file can't be used, or null. */
-const imageFileError = (file) => {
-  if (!file) return null;
-  if (!WORKSPACE.IMAGE_TYPES.includes(file.type))
-    return "Use a PNG, JPG, WebP or GIF image";
-  return file.size > WORKSPACE.IMAGE_MAX_BYTES
-    ? `Use an image up to ${formatBytes(WORKSPACE.IMAGE_MAX_BYTES)}`
-    : null;
-};
+import imageFileError from "../../utils/imageFileError";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Same check the backend runs: one IPv4/IPv6 address, optionally with a CIDR range.

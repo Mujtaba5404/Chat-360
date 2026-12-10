@@ -1,3 +1,5 @@
+import uploadUrl, { downloadUpload, uploadPath } from "../utils/uploadUrl";
+
 // The locales the widget API accepts for `settings.locale`.
 const LOCALE_CODES = [
   "en-US",
@@ -74,9 +76,34 @@ const PRECHAT_FIELDS = [
   { key: "message", label: "How can we help?", required: false },
 ];
 
+// The widget's uploaded images: the multipart field each is sent as, and where the
+// saved one is in a widget record's settings.
+const IMAGES = [
+  {
+    field: "headerLogo",
+    label: "Header logo",
+    description: "Shown in the widget header.",
+    saved: (settings) => settings?.header?.logo,
+  },
+  {
+    field: "headerAvatar",
+    label: "Header avatar",
+    description: "Shown next to the welcome message.",
+    saved: (settings) => settings?.header?.avatar,
+  },
+  {
+    field: "brandLogo",
+    label: "Branding logo",
+    description: "Shown beside the branding text.",
+    saved: (settings) => settings?.branding?.logo,
+  },
+];
+const NO_IMAGES = Object.fromEntries(IMAGES.map(({ field }) => [field, null]));
+
 /** Options and defaults for a widget record (`/:slug/widgets`). */
 const WIDGET = {
-  // Same shape as `settings` in the API. Optional URLs are "" here and null in the API.
+  // Same shape as `settings` in the API, minus the uploaded images (see IMAGES).
+  // Optional URLs are "" here and null in the API.
   SETTINGS: {
     style: {
       primaryColor: "#5E5AE6",
@@ -91,8 +118,6 @@ const WIDGET = {
       offline: "We are currently offline. Leave us a message.",
     },
     header: {
-      logo: "",
-      avatar: "",
       title: "Support",
       subtitle: "We are here to help",
     },
@@ -114,10 +139,11 @@ const WIDGET = {
     },
     branding: {
       showBranding: true,
-      logo: "",
       text: "Powered by Chat360",
       url: "",
     },
+    // Ids of the workspace FAQs the widget offers.
+    faqs: [],
     locale: "en-US",
     soundNotification: true,
     showTypingIndicator: true,
@@ -145,6 +171,8 @@ const WIDGET = {
     label: formatMinutes(index * 30),
   })),
   PRECHAT_FIELDS,
+  IMAGES,
+  NO_IMAGES,
 };
 
 /** Accepts "#RRGGBB" in any case. */
@@ -177,7 +205,30 @@ const pickShape = (defaults, saved) =>
     ]),
   );
 
-/** A widget record → form values: the API's `settings` shape plus the pre-chat list. */
+/** Where a widget's saved images are served, by upload field; null where none. */
+export const widgetImageUrls = (widget) =>
+  Object.fromEntries(
+    IMAGES.map(({ field, saved }) => [
+      field,
+      uploadUrl(saved(widget?.settings)),
+    ]),
+  );
+
+/** A widget's saved images downloaded as Files, by upload field (to copy a widget). */
+export const widgetImageFiles = async (widget) =>
+  Object.fromEntries(
+    await Promise.all(
+      IMAGES.map(async ({ field, saved }) => {
+        const file = saved(widget?.settings);
+        return [field, uploadPath(file) ? await downloadUpload(file) : null];
+      }),
+    ),
+  );
+
+/**
+ * A widget record → form values: the API's `settings` shape, the pre-chat list, and
+ * `images` — newly picked files by upload field (null keeps the saved image).
+ */
 export const toWidgetValues = (widget, websiteId = null) => {
   const settings = pickShape(WIDGET.SETTINGS, widget?.settings);
   const fields = widget?.settings?.preChatForm?.fields ?? [];
@@ -186,8 +237,13 @@ export const toWidgetValues = (widget, websiteId = null) => {
     website: widgetWebsiteId(widget) ?? websiteId,
     title: widget?.title ?? "",
     isActive: widget?.isActive ?? true,
+    images: NO_IMAGES,
     settings: {
       ...settings,
+      // Saved FAQs come back populated; the form keeps their ids.
+      faqs: (widget?.settings?.faqs ?? [])
+        .map((faq) => faq?._id ?? faq)
+        .filter((id) => typeof id === "string"),
       style: {
         ...settings.style,
         // Colors come back as saved; normalised so the color inputs show "#2563EB".
@@ -213,7 +269,10 @@ export const toWidgetValues = (widget, websiteId = null) => {
   };
 };
 
-/** Form values → the body the widget APIs expect. Empty optional URLs go as null. */
+/**
+ * Form values → the fields the widget APIs expect (the images go separately, as
+ * files). Empty optional URLs go as null.
+ */
 export const toWidgetPayload = (values) => {
   const { settings } = values;
   const text = (value) => value.trim();
@@ -229,8 +288,6 @@ export const toWidgetPayload = (values) => {
         offline: text(settings.message.offline),
       },
       header: {
-        logo: optional(settings.header.logo),
-        avatar: optional(settings.header.avatar),
         title: text(settings.header.title),
         subtitle: text(settings.header.subtitle),
       },
@@ -251,7 +308,6 @@ export const toWidgetPayload = (values) => {
       },
       branding: {
         showBranding: settings.branding.showBranding,
-        logo: optional(settings.branding.logo),
         // Kept filled even while branding is hidden.
         text: text(settings.branding.text) || WIDGET.SETTINGS.branding.text,
         url: optional(settings.branding.url),

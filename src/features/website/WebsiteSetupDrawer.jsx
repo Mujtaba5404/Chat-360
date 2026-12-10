@@ -133,17 +133,17 @@ const WebsiteSetupDrawer = ({ website, onClose, onEdit, onDelete }) => (
         <DetailSection title="Details">
           <PropertyList
             items={[
-              {
-                label: "Website ID",
-                value: (
-                  <Group gap={4} wrap="nowrap">
-                    <Text size="sm" ff="monospace">
-                      {website._id}
-                    </Text>
-                    <CopyAction value={website._id} label="Copy website ID" />
-                  </Group>
-                ),
-              },
+              // {
+              //   label: "Website ID",
+              //   value: (
+              //     <Group gap={4} wrap="nowrap">
+              //       <Text size="sm" ff="monospace">
+              //         {website._id}
+              //       </Text>
+              //       <CopyAction value={website._id} label="Copy website ID" />
+              //     </Group>
+              //   ),
+              // },
               { label: "Added", value: formatDate(website.createdAt) },
               { label: "Last updated", value: formatDate(website.updatedAt) },
             ]}

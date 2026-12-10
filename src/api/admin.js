@@ -9,13 +9,13 @@ import { showNotification } from "src/notifications/showNotification";
 import api from ".";
 import { toWorkspaceFormData } from "./workspaceFormData";
 
-// Super admin only. These routes are platform-wide, never workspace-scoped.
+// Super admin only: platform-wide routes on the base URL (/workspaces, /users), never workspace-scoped.
 
 export const useGetAdminWorkspacesQuery = (params) => {
   return useQuery({
     queryKey: ["admin", "workspaces", params],
     queryFn: () =>
-      api.get("admin/workspaces", { params }).then(({ data }) => data),
+      api.get("workspaces", { params }).then(({ data }) => data),
     placeholderData: keepPreviousData,
   });
 };
@@ -23,7 +23,7 @@ export const useGetAdminWorkspacesQuery = (params) => {
 export const useGetAllAdminWorkspacesQuery = (options = {}) => {
   return useQuery({
     queryKey: ["admin", "workspaces", "all"],
-    queryFn: () => api.get("admin/workspaces/all").then(({ data }) => data),
+    queryFn: () => api.get("workspaces/all").then(({ data }) => data),
     ...options,
   });
 };
@@ -35,7 +35,7 @@ export const useCreateWorkspaceMutation = () => {
   return useMutation({
     mutationFn: async ({ payload, image }) =>
       api.post(
-        "admin/workspaces",
+        "workspaces",
         await toWorkspaceFormData(payload, { image }),
       ),
     onSuccess: () => {
@@ -59,7 +59,7 @@ export const useUpdateAdminWorkspaceMutation = () => {
   return useMutation({
     mutationFn: async ({ payload, image, workspace }) =>
       api.patch(
-        `admin/workspaces/${workspace._id}`,
+        `workspaces/${workspace._id}`,
         await toWorkspaceFormData(payload, { image, workspace }),
       ),
     onSuccess: () => {
@@ -83,7 +83,7 @@ export const useUpdateAdminWorkspaceMutation = () => {
 export const useGetAdminUsersQuery = (params) => {
   return useQuery({
     queryKey: ["admin", "users", params],
-    queryFn: () => api.get("admin/users", { params }).then(({ data }) => data),
+    queryFn: () => api.get("users", { params }).then(({ data }) => data),
     placeholderData: keepPreviousData,
   });
 };
@@ -91,7 +91,7 @@ export const useGetAdminUsersQuery = (params) => {
 export const useGetAllAdminUsersQuery = () => {
   return useQuery({
     queryKey: ["admin", "users", "all"],
-    queryFn: () => api.get("admin/users/all").then(({ data }) => data),
+    queryFn: () => api.get("users/all").then(({ data }) => data),
   });
 };
 
@@ -99,7 +99,7 @@ export const useCreateAdminUserMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload) => api.post("admin/users", payload),
+    mutationFn: (payload) => api.post("users", payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       showNotification({
@@ -119,7 +119,7 @@ export const useUpdateAdminUserMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, ...payload }) => api.patch(`admin/users/${id}`, payload),
+    mutationFn: ({ id, ...payload }) => api.patch(`users/${id}`, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -140,7 +140,7 @@ export const useDeleteAdminUserMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id) => api.delete(`admin/users/${id}`),
+    mutationFn: (id) => api.delete(`users/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -161,7 +161,7 @@ export const useDeleteWorkspaceMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id) => api.delete(`admin/workspaces/${id}`),
+    mutationFn: (id) => api.delete(`workspaces/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "workspaces"] });
       showNotification({

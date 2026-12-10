@@ -5,16 +5,11 @@ import { IconArrowRight, IconLock, IconMail } from "@tabler/icons-react";
 import { Navigate, useNavigate } from "react-router";
 import { useLoginMutation } from "src/api/auth";
 import { upsertAuthUser } from "src/api/user";
-import useFilters from "../../hooks/useFilters";
+import { homePathFor } from "../workspace/userWorkspaces";
 import AuthLayout, { AuthSwitch } from "./AuthLayout";
 import { REGISTER_PATHS } from "./registerPaths";
 import toAuthUser from "./toAuthUser";
 
-// "/" lets Authenticated pick the home: the admin console or the user's own workspace.
-const safeNext = (value) =>
-  typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : "/";
 
 const Login = () => {
   const [auth, setAuth] = useLocalStorage({
@@ -22,13 +17,12 @@ const Login = () => {
     getInitialValueInEffect: false,
   });
   const navigate = useNavigate();
-  const { filters } = useFilters();
   const loginMutation = useLoginMutation();
   const form = useForm({
     initialValues: { email: "", password: "" },
   });
 
-  if (auth?.id) return <Navigate to={safeNext(filters.next)} replace />;
+  if (auth?.id) return <Navigate to={homePathFor(auth)} replace />;
 
   const handleSubmit = (values) => {
     loginMutation.mutate(values, {
@@ -36,7 +30,7 @@ const Login = () => {
         const user = toAuthUser(data);
         upsertAuthUser(user);
         setAuth(user);
-        navigate(safeNext(filters.next), { replace: true });
+        navigate(homePathFor(user), { replace: true });
       },
     });
   };
@@ -66,6 +60,7 @@ const Login = () => {
             leftSection={<IconLock size={16} stroke={1.75} />}
             {...form.getInputProps("password")}
           />
+
           <Button
             type="submit"
             size="md"
@@ -87,4 +82,4 @@ const Login = () => {
   );
 };
 
-export default Login;
+export default Login; 

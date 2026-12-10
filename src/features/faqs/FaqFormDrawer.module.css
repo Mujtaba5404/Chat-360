@@ -1,0 +1,35 @@
+.preview {
+  overflow: hidden;
+  border: 1px solid var(--cm-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--cm-bg-subtle);
+}
+
+.previewQuestion {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--cm-border);
+  border-left: 3px solid var(--mantine-primary-color-filled);
+  background: var(--cm-bg);
+}
+
+.previewText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.previewIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--cm-text-subtle);
+}
+
+.previewAnswer {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md)
+    var(--mantine-spacing-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

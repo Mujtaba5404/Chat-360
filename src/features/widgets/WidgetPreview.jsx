@@ -1,12 +1,13 @@
 import { Avatar, SegmentedControl } from "@mantine/core";
 import {
+  IconChevronRight,
   IconMessageCircle,
   IconPaperclip,
   IconSend,
   IconX,
 } from "@tabler/icons-react";
 import { useState } from "react";
-import { isHexColor, isUrl } from "../../constants/WIDGET";
+import { isHexColor } from "../../constants/WIDGET";
 import readableTextColor from "../../utils/readableTextColor";
 import LAUNCHER_ICONS from "./launcherIcons";
 import classes from "./WidgetPreview.module.css";
@@ -17,10 +18,14 @@ const QUICK_REPLIES = ["Pricing", "Talk to sales"];
 // The stage is small, so very large offsets are capped to keep the widget in view.
 const clampOffset = (value) => Math.min(Math.max(Number(value) || 0, 0), 80);
 
-/** Live preview of the chat widget on a mock website, from the editor's form values. */
-const WidgetPreview = ({ values }) => {
+/**
+ * Live preview of the chat widget on a mock website, from the editor's form values.
+ * `images` holds the image URLs by upload field; `faqs` the chosen FAQ records.
+ */
+const WidgetPreview = ({ values, images, faqs }) => {
   const { settings } = values;
   const { style, header, message, launcher, branding } = settings;
+  const { headerLogo, headerAvatar, brandLogo } = images;
   const [selectedView, setView] = useState("conversation");
   const prechat = settings.preChatForm.enabled;
   // Fall back when the pre-chat form gets disabled while it's being previewed.
@@ -77,8 +82,8 @@ const WidgetPreview = ({ values }) => {
           <div className={classes.panel} data-position={side}>
             <div className={classes.panelHeader}>
               <div className={classes.panelBrand}>
-                {isUrl(header.logo) && (
-                  <img src={header.logo} alt="" className={classes.logo} />
+                {headerLogo && (
+                  <img src={headerLogo} alt="" className={classes.logo} />
                 )}
                 <div className={classes.panelTitle}>
                   <strong>
@@ -122,7 +127,7 @@ const WidgetPreview = ({ values }) => {
                 <>
                   <div className={classes.incoming}>
                     <Avatar
-                      src={isUrl(header.avatar) ? header.avatar : null}
+                      src={headerAvatar}
                       size={24}
                       className={classes.botAvatar}
                     />
@@ -132,6 +137,16 @@ const WidgetPreview = ({ values }) => {
                   </div>
                   {view !== "offline" && (
                     <>
+                      {faqs.length > 0 && (
+                        <ul className={classes.faqs} aria-label="FAQs">
+                          {faqs.map((faq) => (
+                            <li key={faq._id}>
+                              <span>{faq.question}</span>
+                              <IconChevronRight size={14} />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {settings.showQuickReplies && (
                         <div className={classes.quickReplies}>
                           {QUICK_REPLIES.map((reply) => (
@@ -164,9 +179,9 @@ const WidgetPreview = ({ values }) => {
             )}
             {branding.showBranding && branding.text && (
               <div className={classes.branding}>
-                {isUrl(branding.logo) && (
+                {brandLogo && (
                   <img
-                    src={branding.logo}
+                    src={brandLogo}
                     alt=""
                     className={classes.brandMark}
                   />

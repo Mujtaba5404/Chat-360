@@ -2,6 +2,7 @@ import { upperFirst, useLocalStorage } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showNotification } from "src/notifications/showNotification";
 import { createCollection } from "../libs/store";
+import { defaultWorkspace } from "../features/workspace/userWorkspaces";
 import { users } from "../mocks/users";
 import api, { getActiveWorkspace, workspaceUrl } from ".";
 
@@ -84,7 +85,7 @@ const fromAuth = (auth) => ({
   id: auth.id,
   name: auth.name,
   email: auth.email,
-  role: auth.workspaceRole?.toLowerCase() ?? "agent",
+  role: defaultWorkspace(auth)?.role?.toLowerCase() ?? "agent",
   team: null,
   title: "",
   status: auth.isActive === false ? "inactive" : "active",

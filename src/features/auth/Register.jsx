@@ -3,6 +3,10 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import api from "src/api";
 import { upsertAuthUser } from "src/api/user";
+import {
+  defaultWorkspace,
+  homePathFor,
+} from "src/features/workspace/userWorkspaces";
 import AuthLayout, { AuthSwitch } from "./AuthLayout";
 import { REGISTER_PATHS } from "./registerPaths";
 import { AccountStep, OtpStep } from "./RegisterSteps";
@@ -54,10 +58,10 @@ const Register = () => {
       return navigate(STEPS[active + 1].path);
     }
 
-    // Signup already set the auth cookies. The workspace slug only comes back with login,
-    // so fetch the full session quietly when signup didn't include it.
+    // Signup already set the auth cookies. The workspaces only come back with login,
+    // so fetch the full session quietly when signup didn't include them.
     let user = collected.user;
-    if (!user.slug) {
+    if (!defaultWorkspace(user)) {
       const { email, password } = collected;
       user = await api
         .post("auth/login", { email, password })
@@ -67,7 +71,7 @@ const Register = () => {
 
     upsertAuthUser(user);
     setAuth(user);
-    navigate("/", { replace: true });
+    navigate(homePathFor(user), { replace: true });
   };
 
   return (
