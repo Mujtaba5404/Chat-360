@@ -16,6 +16,11 @@
   min-width: 0;
 }
 
+.listToolbar {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  border-bottom: 1px solid var(--cm-border);
+}
+
 .matrix {
   overflow-x: auto;
 
@@ -55,14 +60,6 @@
   & td > * {
     display: inline-flex;
   }
-}
-
-.groupRow td {
-  height: 28px;
-  background: var(--cm-bg-subtle);
-  color: var(--cm-text-muted);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
 }
 
 .dayRow {

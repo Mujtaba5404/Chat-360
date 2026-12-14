@@ -2,7 +2,7 @@ import { upperFirst } from "@mantine/hooks";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showNotification } from "src/notifications/showNotification";
 import { createStore } from "../libs/store";
-import { rolePermissions, teams, workspaceSettings } from "../mocks/workspace";
+import { teams, workspaceSettings } from "../mocks/workspace";
 import api from ".";
 import { toWorkspaceFormData } from "./workspaceFormData";
 
@@ -51,18 +51,15 @@ export const useUpdateWorkspaceMutation = (slug) => {
   });
 };
 
-/** Workspace configuration that has no API yet (teams, roles, hours, notifications, security). */
+/** Workspace configuration that has no API yet (team inboxes, hours, notifications, security). */
 export const workspaceStore = createStore({
   settings: workspaceSettings,
   teams,
-  rolePermissions,
 });
 
 export const useWorkspaceSettings = (section) =>
   workspaceStore.useStore((state) => state.settings[section]);
 export const useTeams = () => workspaceStore.useStore((state) => state.teams);
-export const useRolePermissions = () =>
-  workspaceStore.useStore((state) => state.rolePermissions);
 
 export const saveSettings = (section, values) => {
   workspaceStore.setState((state) => ({
@@ -73,18 +70,6 @@ export const saveSettings = (section, values) => {
     },
   }));
 };
-
-export const updateTeamMembers = (teamId, memberIds) => {
-  workspaceStore.setState((state) => ({
-    ...state,
-    teams: state.teams.map((team) =>
-      team.id === teamId ? { ...team, memberIds } : team,
-    ),
-  }));
-};
-
-export const saveRolePermissions = (rolePermissions) =>
-  workspaceStore.setState((state) => ({ ...state, rolePermissions }));
 
 export const revokeSession = (sessionId) => {
   saveSettings("security", {

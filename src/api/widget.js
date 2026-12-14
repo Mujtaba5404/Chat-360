@@ -4,10 +4,6 @@ import { showNotification } from "src/notifications/showNotification";
 import api, { getActiveWorkspace, workspaceUrl } from ".";
 import toFormData from "./formData";
 
-// Widgets of the workspace in the URL — /:slug/widgets. Each widget belongs to one website and has its own public key.
-// Saves are multipart: the settings as bracket keys, plus the newly picked images
-// (headerLogo, headerAvatar, brandLogo). An image that isn't re-picked isn't sent.
-
 export const useGetAllWidgetsQuery = () => {
   return useQuery({
     queryKey: ["widgets", getActiveWorkspace(), "all"],

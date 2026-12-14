@@ -2,11 +2,12 @@ import { Button, PasswordInput, Stack, TextInput } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconArrowRight, IconLock, IconMail } from "@tabler/icons-react";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { useLoginMutation } from "src/api/auth";
 import { upsertAuthUser } from "src/api/user";
 import { homePathFor } from "../workspace/userWorkspaces";
 import AuthLayout, { AuthSwitch } from "./AuthLayout";
+import { safeRedirect } from "./redirect";
 import { REGISTER_PATHS } from "./registerPaths";
 import toAuthUser from "./toAuthUser";
 
@@ -17,12 +18,15 @@ const Login = () => {
     getInitialValueInEffect: false,
   });
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // e.g. an invitation link sends people here first, then back to accept it.
+  const redirect = safeRedirect(searchParams.get("redirect"));
   const loginMutation = useLoginMutation();
   const form = useForm({
     initialValues: { email: "", password: "" },
   });
 
-  if (auth?.id) return <Navigate to={homePathFor(auth)} replace />;
+  if (auth?.id) return <Navigate to={redirect ?? homePathFor(auth)} replace />;
 
   const handleSubmit = (values) => {
     loginMutation.mutate(values, {
@@ -30,7 +34,7 @@ const Login = () => {
         const user = toAuthUser(data);
         upsertAuthUser(user);
         setAuth(user);
-        navigate(homePathFor(user), { replace: true });
+        navigate(redirect ?? homePathFor(user), { replace: true });
       },
     });
   };

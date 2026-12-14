@@ -1,30 +1,19 @@
-import {
-  Alert,
-  Anchor,
-  ColorSwatch,
-  Group,
-  SegmentedControl,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { Alert, Anchor, ColorSwatch, Group, Stack, Text } from "@mantine/core";
 import { IconInfoCircle } from "@tabler/icons-react";
-import { useState } from "react";
 import { useGetAllWidgetsQuery } from "../../api/widget";
 import CodeBlock from "../../components/CodeBlock";
 import StatusBadge from "../../components/StatusBadge";
 import WorkspaceLink from "../../components/WorkspaceLink";
 import { widgetWebsiteId } from "../../constants/WIDGET";
-import getInstallSnippet from "../../utils/getInstallSnippet";
 import { normalizeDomain } from "../../utils/validation";
 import classes from "./InstallationTab.module.css";
 
 const NO_WIDGETS = [];
 
 const InstallationTab = ({ widget, website }) => {
-  const [platform, setPlatform] = useState("html");
   const { data: widgets = NO_WIDGETS } = useGetAllWidgetsQuery();
 
-  if (!widget?.publicKey || !website) {
+  if (!widget?.embedSnippet || !website) {
     return (
       <Alert
         variant="light"
@@ -47,19 +36,7 @@ const InstallationTab = ({ widget, website }) => {
         <code>&lt;/body&gt;</code> tag. It loads this widget by its public key
         and shows it while the widget is active.
       </Text>
-      <SegmentedControl
-        value={platform}
-        onChange={setPlatform}
-        data={[
-          { value: "html", label: "HTML" },
-          { value: "react", label: "React / Next.js" },
-        ]}
-        w="fit-content"
-      />
-      <CodeBlock
-        code={getInstallSnippet(widget.publicKey, platform)}
-        label={platform === "html" ? "HTML" : "JSX"}
-      />
+      <CodeBlock code={widget.embedSnippet} label="HTML" />
 
       <div>
         <Group justify="space-between" mb="xs">
@@ -77,7 +54,7 @@ const InstallationTab = ({ widget, website }) => {
         <div className={classes.list}>
           {siblings.map((item) => (
             <Group
-              key={item._id}
+              key={item.id}
               justify="space-between"
               wrap="nowrap"
               className={classes.row}
@@ -90,11 +67,11 @@ const InstallationTab = ({ widget, website }) => {
                 />
                 <Text
                   size="sm"
-                  fw={item._id === widget._id ? 600 : 400}
+                  fw={item.id === widget.id ? 600 : 400}
                   truncate
                 >
                   {item.title}
-                  {item._id === widget._id && (
+                  {item.id === widget.id && (
                     <Text span size="xs" c="dimmed" fw={400}>
                       {" "}
                       · this widget

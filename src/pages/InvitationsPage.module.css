@@ -1,0 +1,123 @@
+.panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--cm-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--cm-bg);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--cm-border);
+}
+
+/* Five status filters don't fit a phone: let them scroll sideways. */
+.statusFilter {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.statusFilter::-webkit-scrollbar {
+  display: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md);
+  transition: background-color var(--cm-duration-fast) var(--cm-ease);
+
+  & + & {
+    border-top: 1px solid var(--cm-border);
+  }
+
+  &:hover {
+    background: var(--cm-bg-subtle);
+  }
+
+  /* Answered or expired invitations step back so the pending ones stand out. */
+  &[data-muted] .avatar {
+    opacity: 0.55;
+  }
+
+  &[data-muted] .email {
+    color: var(--cm-text-muted);
+  }
+}
+
+.avatar {
+  flex-shrink: 0;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  margin-top: 2px;
+}
+
+/* The separator belongs to the second part, so it wraps with it instead of dangling. */
+.when::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--cm-text-subtle);
+}
+
+.inlineIcon {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
+.badges {
+  flex-shrink: 0;
+}
+
+/* On narrow screens the badges move under the email. */
+@media (max-width: 36em) {
+  .item {
+    flex-wrap: wrap;
+  }
+
+  .meta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .when::before {
+    display: none;
+  }
+
+  .badges {
+    order: 3;
+    width: 100%;
+    padding-left: calc(36px + var(--mantine-spacing-md));
+  }
+}
+
+.empty {
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-lg);
+}

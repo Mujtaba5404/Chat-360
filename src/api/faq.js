@@ -5,12 +5,6 @@ import api, { getActiveWorkspace, workspaceUrl } from ".";
 
 // FAQs of the workspace in the URL — /:slug/faqs.
 
-const notifyError = (error) =>
-  showNotification({
-    title: upperFirst(error.response?.data?.message || "error"),
-    type: "error",
-  });
-
 export const useGetAllFaqsQuery = () => {
   return useQuery({
     queryKey: ["faqs", getActiveWorkspace(), "all"],
@@ -31,7 +25,11 @@ export const useCreateFaqMutation = () => {
         type: "success",
       });
     },
-    onError: notifyError,
+    onError: (error) =>
+      showNotification({
+        title: upperFirst(error.response?.data?.message || "error"),
+        type: "error",
+      }),
   });
 };
 
@@ -48,7 +46,11 @@ export const useUpdateFaqMutation = () => {
         type: "success",
       });
     },
-    onError: notifyError,
+    onError: (error) =>
+      showNotification({
+        title: upperFirst(error.response?.data?.message || "error"),
+        type: "error",
+      }),
   });
 };
 
@@ -64,6 +66,10 @@ export const useDeleteFaqMutation = () => {
         type: "success",
       });
     },
-    onError: notifyError,
+    onError: (error) =>
+      showNotification({
+        title: upperFirst(error.response?.data?.message || "error"),
+        type: "error",
+      }),
   });
 };

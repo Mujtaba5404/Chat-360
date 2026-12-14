@@ -163,7 +163,9 @@ const useNavSections = () => {
   if (!workspaceId) return ADMIN_NAV_SECTIONS;
 
   const superAdmin = isSuperAdmin(auth);
-  const sections = visibleNavSections(NAV_SECTIONS, superAdmin);
+  const sections = visibleNavSections(NAV_SECTIONS, superAdmin, {
+    sidebar: true,
+  });
 
   return superAdmin ? [ADMIN_EXIT_SECTION, ...sections] : sections;
 };

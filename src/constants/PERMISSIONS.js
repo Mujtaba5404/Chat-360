@@ -1,4 +1,3 @@
-
 export const PERMISSION_ACTIONS = ["CREATE", "READ", "UPDATE", "DELETE"];
 
 export const PERMISSION_RESOURCES = [

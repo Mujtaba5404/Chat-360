@@ -4,6 +4,7 @@ import {
   IconBuilding,
   IconBuildingCommunity,
   IconHelpCircle,
+  IconMailPlus,
   IconMessageChatbot,
   IconMessages,
   IconRadar2,
@@ -77,12 +78,22 @@ export const NAV_SECTIONS = [
         icon: IconUsers,
         description: "Agents, roles & access",
         superAdminOnly: true,
+        // Super admins manage users from the admin console's Users page.
+        hideInSidebar: true,
+      },
+      {
+        title: "Invitations",
+        path: "/invitations",
+        icon: IconMailPlus,
+        description: "Invite teammates by email",
       },
       {
         title: "Workspace",
         path: "/workspace",
         icon: IconBuilding,
         description: "Workspace settings",
+        // Reached from "Workspace settings" in the user menu instead.
+        hideInSidebar: true,
       },
     ],
   },
@@ -91,12 +102,15 @@ export const NAV_SECTIONS = [
 export const ALL_NAV_LINKS = NAV_SECTIONS.flatMap((section) => section.links);
 
 // `superAdminOnly` links (e.g. Users) are hidden from workspace users.
-export const visibleNavSections = (sections, isSuperAdmin) =>
+// `hideInSidebar` links stay searchable and keep their header title.
+export const visibleNavSections = (sections, isSuperAdmin, { sidebar } = {}) =>
   sections
     .map((section) => ({
       ...section,
       links: section.links.filter(
-        (link) => isSuperAdmin || !link.superAdminOnly,
+        (link) =>
+          (isSuperAdmin || !link.superAdminOnly) &&
+          !(sidebar && link.hideInSidebar),
       ),
     }))
     .filter((section) => section.links.length);

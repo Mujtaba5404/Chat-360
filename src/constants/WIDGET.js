@@ -67,8 +67,7 @@ const pad = (value) => String(value).padStart(2, "0");
 export const formatMinutes = (minutes) =>
   `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 
-// Pre-chat fields the editor offers; the backend accepts only these keys and stores
-// only the shown ones.
+
 const PRECHAT_FIELDS = [
   { key: "title", label: "Your Name", required: true },
   { key: "email", label: "Email Address", required: true },
@@ -76,8 +75,7 @@ const PRECHAT_FIELDS = [
   { key: "message", label: "How can we help?", required: false },
 ];
 
-// The widget's uploaded images: the multipart field each is sent as, and where the
-// saved one is in a widget record's settings.
+
 const IMAGES = [
   {
     field: "headerLogo",
@@ -100,10 +98,9 @@ const IMAGES = [
 ];
 const NO_IMAGES = Object.fromEntries(IMAGES.map(({ field }) => [field, null]));
 
-/** Options and defaults for a widget record (`/:slug/widgets`). */
+
 const WIDGET = {
-  // Same shape as `settings` in the API, minus the uploaded images (see IMAGES).
-  // Optional URLs are "" here and null in the API.
+
   SETTINGS: {
     style: {
       primaryColor: "#5E5AE6",
@@ -142,7 +139,6 @@ const WIDGET = {
       text: "Powered by Chat360",
       url: "",
     },
-    // Ids of the workspace FAQs the widget offers.
     faqs: [],
     locale: "en-US",
     soundNotification: true,
@@ -165,7 +161,6 @@ const WIDGET = {
     label: `${localeName.of(code)} (${code})`,
   })),
   DAYS: DAY_KEYS.map((key) => ({ key, label: DAY_LABELS[key] })),
-  // Every half hour, as minutes after midnight (the backend's unit).
   TIMES: Array.from({ length: 48 }, (_, index) => ({
     value: String(index * 30),
     label: formatMinutes(index * 30),
@@ -186,15 +181,10 @@ export const isUrl = (value) => {
   }
 };
 
-/** The website a widget belongs to: populated record or bare id → id. */
 export const widgetWebsiteId = (widget) =>
   widget?.website?._id ?? widget?.website ?? null;
 
-/**
- * Keeps only the keys `defaults` has, taking saved values where present (null → the
- * default, so optional URLs become ""). The API rejects unknown keys, so anything else
- * the backend returns is dropped here.
- */
+
 const pickShape = (defaults, saved) =>
   Object.fromEntries(
     Object.entries(defaults).map(([key, fallback]) => [
@@ -205,7 +195,7 @@ const pickShape = (defaults, saved) =>
     ]),
   );
 
-/** Where a widget's saved images are served, by upload field; null where none. */
+
 export const widgetImageUrls = (widget) =>
   Object.fromEntries(
     IMAGES.map(({ field, saved }) => [
@@ -214,21 +204,18 @@ export const widgetImageUrls = (widget) =>
     ]),
   );
 
-/** A widget's saved images downloaded as Files, by upload field (to copy a widget). */
+
 export const widgetImageFiles = async (widget) =>
   Object.fromEntries(
     await Promise.all(
       IMAGES.map(async ({ field, saved }) => {
         const file = saved(widget?.settings);
-        return [field, uploadPath(file) ? await downloadUpload(file) : null];
+        return [field, uploadPath(file) ? await downloadUpload(file) : undefined];
       }),
     ),
   );
 
-/**
- * A widget record → form values: the API's `settings` shape, the pre-chat list, and
- * `images` — newly picked files by upload field (null keeps the saved image).
- */
+
 export const toWidgetValues = (widget, websiteId = null) => {
   const settings = pickShape(WIDGET.SETTINGS, widget?.settings);
   const fields = widget?.settings?.preChatForm?.fields ?? [];
@@ -240,13 +227,11 @@ export const toWidgetValues = (widget, websiteId = null) => {
     images: NO_IMAGES,
     settings: {
       ...settings,
-      // Saved FAQs come back populated; the form keeps their ids.
       faqs: (widget?.settings?.faqs ?? [])
         .map((faq) => faq?._id ?? faq)
         .filter((id) => typeof id === "string"),
       style: {
         ...settings.style,
-        // Colors come back as saved; normalised so the color inputs show "#2563EB".
         primaryColor: settings.style.primaryColor.toUpperCase(),
         launcherColor: settings.style.launcherColor.toUpperCase(),
         textColor: settings.style.textColor.toUpperCase(),
@@ -254,7 +239,7 @@ export const toWidgetValues = (widget, websiteId = null) => {
       },
       preChatForm: { enabled: Boolean(settings.preChatForm.enabled) },
     },
-    // A field is shown when it's saved; a new widget starts with the required ones.
+
     prechatFields: PRECHAT_FIELDS.map((field) => {
       const match = fields.find((item) => item.key === field.key);
       return match
@@ -269,10 +254,6 @@ export const toWidgetValues = (widget, websiteId = null) => {
   };
 };
 
-/**
- * Form values → the fields the widget APIs expect (the images go separately, as
- * files). Empty optional URLs go as null.
- */
 export const toWidgetPayload = (values) => {
   const { settings } = values;
   const text = (value) => value.trim();
@@ -293,7 +274,6 @@ export const toWidgetPayload = (values) => {
       },
       launcher: {
         ...settings.launcher,
-        // Required by the backend even for an icon-only launcher.
         text: text(settings.launcher.text) || WIDGET.SETTINGS.launcher.text,
       },
       preChatForm: {
@@ -308,7 +288,6 @@ export const toWidgetPayload = (values) => {
       },
       branding: {
         showBranding: settings.branding.showBranding,
-        // Kept filled even while branding is hidden.
         text: text(settings.branding.text) || WIDGET.SETTINGS.branding.text,
         url: optional(settings.branding.url),
       },

@@ -209,7 +209,7 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
               const created = data?.data ?? data;
               navigate(
                 toWorkspace(
-                  created?._id ? `/widgets/${created._id}` : "/widgets",
+                  created?.id ? `/widgets/${created.id}` : "/widgets",
                 ),
                 { replace: true },
               );
@@ -219,7 +219,7 @@ const WidgetEditor = ({ widget, websites, widgets, initialWebsiteId }) => {
         return;
       }
       updateMutation.mutate(
-        { id: widget._id, payload, images: values.images },
+        { id: widget.id, payload, images: values.images },
         {
           // The picked images are saved now; the refetched widget shows them.
           onSuccess: () => {
@@ -368,7 +368,7 @@ const WidgetEditorPage = () => {
     );
   }
 
-  if (!isNew && !widgetQuery.data?._id) {
+  if (!isNew && !widgetQuery.data?.id) {
     return (
       <Center h="100%" p="lg">
         <EmptyState

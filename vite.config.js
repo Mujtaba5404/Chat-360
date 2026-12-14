@@ -39,6 +39,9 @@ export default defineConfig({
         changeOrigin: true,
         configure: configureProxy,
       },
+      // Uploads are sent with Cross-Origin-Resource-Policy: same-origin, so the browser
+      // only shows them when they come from the page's own origin.
+      "/public/uploads": { target: SERVER_URL, changeOrigin: true },
     },
   },
   build: {

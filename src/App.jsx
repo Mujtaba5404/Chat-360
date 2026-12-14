@@ -10,6 +10,7 @@ import { adminRoutes } from "./routes/admin";
 import { cannedResponseRoutes } from "./routes/cannedResponses";
 import { chatRoutes } from "./routes/chat";
 import { faqRoutes } from "./routes/faqs";
+import { acceptInvitationRoute, invitationRoutes } from "./routes/invitations";
 import { tagRoutes } from "./routes/tags";
 import { userRoutes } from "./routes/users";
 import { visitorRoutes } from "./routes/visitors";
@@ -25,6 +26,7 @@ const App = () => (
         <Route key={path} path={path} element={null} />
       ))}
     </Route>
+    {acceptInvitationRoute}
 
     {/* Super admin console. Authenticated sends anyone else to their workspace. */}
     <Route element={<Authenticated />}>
@@ -49,6 +51,7 @@ const App = () => (
         {faqRoutes}
         {tagRoutes}
         {userRoutes}
+        {invitationRoutes}
         {workspaceRoutes}
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -1,9 +1,8 @@
 import { Box, Group, Menu, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
-import { IconLogout, IconSettings, IconUserCircle } from "@tabler/icons-react";
+import { IconLogout, IconSettings } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
-import useIsSuperAdmin from "../hooks/useIsSuperAdmin";
 import useWorkspacePath from "../hooks/useWorkspacePath";
 import { useLogoutMutation } from "src/api/auth";
 import { useCurrentUser } from "src/api/user";
@@ -20,7 +19,6 @@ const UserMenu = ({ children, position = "bottom-end", onNavigate }) => {
   const toWorkspace = useWorkspacePath();
   const { workspaceId } = useParams();
   const queryClient = useQueryClient();
-  const isSuperAdmin = useIsSuperAdmin();
   const logoutMutation = useLogoutMutation();
 
   const go = (path) => {
@@ -59,19 +57,10 @@ const UserMenu = ({ children, position = "bottom-end", onNavigate }) => {
         <Box px="xs" pb="xs">
           <ThemeSwitcher fullWidth />
         </Box>
-        {/* Profile and settings live inside a workspace; the admin console has neither. */}
+        {/* Settings live inside a workspace; the admin console has none. */}
         {workspaceId && (
           <>
             <Menu.Divider />
-            {/* The profile opens on the Users page, which only a super admin has. */}
-            {isSuperAdmin && (
-              <Menu.Item
-                leftSection={<IconUserCircle size={14} />}
-                onClick={() => go(`/users?view=${user.id}`)}
-              >
-                My profile
-              </Menu.Item>
-            )}
             <Menu.Item
               leftSection={<IconSettings size={14} />}
               onClick={() => go("/workspace")}

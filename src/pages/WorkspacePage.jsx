@@ -5,7 +5,6 @@ import {
   IconSettings,
   IconShieldLock,
   IconUsersGroup,
-  IconKey,
 } from "@tabler/icons-react";
 import { NavLink, Navigate, useParams } from "react-router";
 import Page from "../components/Page";
@@ -14,9 +13,8 @@ import BusinessHoursSettings from "../features/workspace/BusinessHoursSettings";
 import GeneralSettings from "../features/workspace/GeneralSettings";
 import LocalizationSettings from "../features/workspace/LocalizationSettings";
 import NotificationSettings from "../features/workspace/NotificationSettings";
-import RolesSettings from "../features/workspace/RolesSettings";
+import MembersSettings from "../features/workspace/MembersSettings";
 import SecuritySettings from "../features/workspace/SecuritySettings";
-import TeamsSettings from "../features/workspace/TeamsSettings";
 import classes from "./WorkspacePage.module.css";
 
 const SECTIONS = [
@@ -27,16 +25,10 @@ const SECTIONS = [
     Component: GeneralSettings,
   },
   {
-    id: "teams",
-    label: "Teams",
+    id: "members",
+    label: "Members",
     icon: IconUsersGroup,
-    Component: TeamsSettings,
-  },
-  {
-    id: "roles",
-    label: "Roles & permissions",
-    icon: IconKey,
-    Component: RolesSettings,
+    Component: MembersSettings,
   },
   {
     id: "business-hours",

@@ -9,9 +9,12 @@ export const uploadPath = (file) => {
   return path ? path.replace(/\\/g, "/").replace(/^\/+/, "") : null;
 };
 
+// In dev they're proxied same-origin (see vite.config.js): the backend serves them with
+// Cross-Origin-Resource-Policy: same-origin, which blocks them on any other origin.
 const uploadUrl = (file) => {
   const path = uploadPath(file);
-  return path ? `${SERVER_URL}${path}` : null;
+  if (!path) return null;
+  return import.meta.env.DEV ? `/${path}` : `${SERVER_URL}${path}`;
 };
 
 /** Downloads an uploaded file record back into a File, so it can be sent again. */

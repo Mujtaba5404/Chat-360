@@ -45,7 +45,6 @@ import useFilters from "../hooks/useFilters";
 import useWorkspacePath from "../hooks/useWorkspacePath";
 import { showNotification } from "../notifications/showNotification";
 import formatRelative from "../utils/formatRelative";
-import getInstallSnippet from "../utils/getInstallSnippet";
 import pluralize from "../utils/pluralize";
 import readableTextColor from "../utils/readableTextColor";
 import { normalizeDomain } from "../utils/validation";
@@ -67,13 +66,13 @@ const stop = (event) => event.stopPropagation();
 const WidgetRow = ({ widget, onToggle, onDuplicate, onDelete }) => {
   const navigate = useNavigate();
   const toWorkspace = useWorkspacePath();
-  const editPath = `/widgets/${widget._id}`;
+  const editPath = `/widgets/${widget.id}`;
   const { settings = {} } = widget;
   const style = settings.style ?? {};
   const color = style.primaryColor ?? "#5E5AE6";
 
   const copyCode = async () => {
-    await navigator.clipboard.writeText(getInstallSnippet(widget.publicKey));
+    await navigator.clipboard.writeText(widget.embedSnippet);
     showNotification({ message: "Installation code copied" });
   };
 
@@ -145,7 +144,11 @@ const WidgetRow = ({ widget, onToggle, onDuplicate, onDelete }) => {
               icon: IconCopy,
               onClick: () => onDuplicate(widget),
             },
-            { label: "Copy install code", icon: IconCode, onClick: copyCode },
+            widget.embedSnippet && {
+              label: "Copy install code",
+              icon: IconCode,
+              onClick: copyCode,
+            },
             { divider: true },
             {
               label: "Delete",
@@ -201,7 +204,7 @@ const WebsiteGroup = ({ website, widgets, total, chatOff, ...handlers }) => {
       </div>
 
       {widgets.map((widget) => (
-        <WidgetRow key={widget._id} widget={widget} {...handlers} />
+        <WidgetRow key={widget.id} widget={widget} {...handlers} />
       ))}
 
       {total === 0 && (
@@ -271,7 +274,7 @@ const WidgetsPage = () => {
   const handlers = {
     onToggle: (widget) =>
       updateMutation.mutate({
-        id: widget._id,
+        id: widget.id,
         payload: {
           ...toWidgetPayload(toWidgetValues(widget)),
           isActive: !widget.isActive,
@@ -398,7 +401,7 @@ const WidgetsPage = () => {
       <ConfirmDialog
         opened={Boolean(deleting)}
         onClose={() => setDeleting(null)}
-        onConfirm={() => deleteMutation.mutate(deleting._id)}
+        onConfirm={() => deleteMutation.mutate(deleting.id)}
         title="Delete widget"
         message={
           deleting?.isActive

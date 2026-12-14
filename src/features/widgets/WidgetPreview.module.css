@@ -100,9 +100,10 @@
   flex-shrink: 0;
   width: 32px;
   height: 32px;
+  padding: 2px;
   border-radius: 8px;
-  object-fit: cover;
-  background: rgb(255 255 255 / 0.2);
+  object-fit: contain;
+  background: rgb(255 255 255 / 0.9);
 }
 
 .panelTitle {
