@@ -1,5 +1,9 @@
-import { SegmentedControl, useMantineColorScheme } from "@mantine/core";
-import { IconDeviceLaptop, IconMoon, IconSun } from "@tabler/icons-react";
+import {
+  SegmentedControl,
+  useComputedColorScheme,
+  useMantineColorScheme,
+} from "@mantine/core";
+import { IconMoon, IconSun } from "@tabler/icons-react";
 import classes from "./ThemeSwitcher.module.css";
 
 const OPTIONS = [
@@ -9,7 +13,9 @@ const OPTIONS = [
 
 /** Light / Dark segmented switch. */
 const ThemeSwitcher = ({ fullWidth = false, withLabels = true }) => {
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const { setColorScheme } = useMantineColorScheme();
+  // "auto" resolves to the OS theme, so one of the two options is always active.
+  const colorScheme = useComputedColorScheme("light");
 
   return (
     <SegmentedControl

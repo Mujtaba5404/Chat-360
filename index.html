@@ -9,14 +9,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <script>
-      // Apply the saved color scheme before first paint to avoid a theme flash.
-      try {
-        var stored = localStorage.getItem('mantine-color-scheme-value') || 'auto';
-        var scheme = stored === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : stored;
-        document.documentElement.setAttribute('data-mantine-color-scheme', scheme);
-      } catch (e) {}
-    </script>
   </head>
   <body>
     <div id="root"></div>
