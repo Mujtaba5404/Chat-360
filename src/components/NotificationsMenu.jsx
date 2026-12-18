@@ -1,8 +1,10 @@
 import {
   ActionIcon,
   Button,
+  Center,
   Group,
   Indicator,
+  Loader,
   Popover,
   ScrollArea,
   Text,
@@ -13,25 +15,48 @@ import { IconBell } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 import useWorkspacePath from "../hooks/useWorkspacePath";
 import {
-  markAllNotificationsRead,
-  markNotificationRead,
-  useNotifications,
+  useGetNotificationsQuery,
+  useGetUnreadNotificationsCountQuery,
+  useReadAllNotificationsMutation,
+  useReadNotificationMutation,
 } from "../api/notification";
+import { useSocketConnected } from "../libs/socket";
 import useNow from "../hooks/useNow";
 import formatRelative from "../utils/formatRelative";
 import classes from "./NotificationsMenu.module.css";
 
+const PAGE = { page: 1, pageSize: 20 };
+// Without the socket's notification.created, check for new ones now and then.
+const POLL_MS = 30000;
+
+/** Where a notification leads: its conversation, if it has one. */
+const pathOf = (item) =>
+  item.metadata?.conversationId ? `/chat/${item.metadata.conversationId}` : null;
+
 const NotificationsMenu = () => {
-  const items = useNotifications();
   const navigate = useNavigate();
   const toWorkspace = useWorkspacePath();
   const now = useNow();
+  const live = useSocketConnected();
   const [opened, { close, toggle }] = useDisclosure(false);
-  const unread = items.filter((n) => !n.read).length;
+  const refetchInterval = live ? false : POLL_MS;
+
+  const { data: unread = 0 } = useGetUnreadNotificationsCountQuery({
+    refetchInterval,
+  });
+  const { data: page, isLoading } = useGetNotificationsQuery(PAGE, {
+    enabled: opened,
+    refetchInterval: opened && refetchInterval,
+  });
+  const readOne = useReadNotificationMutation();
+  const readAll = useReadAllNotificationsMutation();
+  const items = page?.data ?? [];
 
   const open = (item) => {
-    markNotificationRead(item.id);
-    navigate(toWorkspace(item.href));
+    if (!item.readAt) readOne.mutate(item._id);
+    const path = pathOf(item);
+    if (!path) return;
+    navigate(toWorkspace(path));
     close();
   };
 
@@ -64,35 +89,46 @@ const NotificationsMenu = () => {
             variant="subtle"
             size="xs"
             disabled={!unread}
-            onClick={markAllNotificationsRead}
+            loading={readAll.isPending}
+            onClick={() => readAll.mutate()}
           >
             Mark all as read
           </Button>
         </Group>
 
-        <ScrollArea.Autosize mah={360}>
-          {items.map((item) => (
-            <UnstyledButton
-              key={item.id}
-              className={classes.item}
-              data-unread={!item.read || undefined}
-              onClick={() => open(item)}
-            >
-              <span className={classes.dot} />
-              <div className={classes.body}>
-                <Text size="sm" fw={500} truncate>
-                  {item.title}
+        {isLoading ? (
+          <Center p="lg">
+            <Loader size="sm" />
+          </Center>
+        ) : items.length === 0 ? (
+          <Text size="sm" c="dimmed" ta="center" p="lg">
+            You're all caught up.
+          </Text>
+        ) : (
+          <ScrollArea.Autosize mah={360}>
+            {items.map((item) => (
+              <UnstyledButton
+                key={item._id}
+                className={classes.item}
+                data-unread={!item.readAt || undefined}
+                onClick={() => open(item)}
+              >
+                <span className={classes.dot} />
+                <div className={classes.body}>
+                  <Text size="sm" fw={500} truncate>
+                    {item.title}
+                  </Text>
+                  <Text size="xs" c="dimmed" lineClamp={2}>
+                    {item.message}
+                  </Text>
+                </div>
+                <Text size="xs" c="dimmed" className={classes.time}>
+                  {formatRelative(item.createdAt, now)}
                 </Text>
-                <Text size="xs" c="dimmed" lineClamp={2}>
-                  {item.body}
-                </Text>
-              </div>
-              <Text size="xs" c="dimmed" className={classes.time}>
-                {formatRelative(item.at, now)}
-              </Text>
-            </UnstyledButton>
-          ))}
-        </ScrollArea.Autosize>
+              </UnstyledButton>
+            ))}
+          </ScrollArea.Autosize>
+        )}
       </Popover.Dropdown>
     </Popover>
   );

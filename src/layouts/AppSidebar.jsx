@@ -8,10 +8,12 @@ import {
 } from "@tabler/icons-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useGetAllAdminWorkspacesQuery } from "../api/admin";
-import { useUnreadConversationCount } from "../api/chat";
+import { useGetAllConversationsQuery } from "../api/conversation";
 import { useCurrentUser } from "../api/user";
-import { useLiveVisitorCount } from "../api/visitor";
+import { useGetAllVisitorsQuery } from "../api/visitor";
 import { useGetWorkspaceQuery } from "../api/workspace";
+import { countUnread } from "../features/chat/inbox";
+import { useSocketConnected } from "../libs/socket";
 import Logo from "../components/Logo";
 import UserAvatar from "../components/UserAvatar";
 import UserMenu from "../components/UserMenu";
@@ -174,9 +176,18 @@ const AppSidebar = ({ collapsed = false, onNavigate }) => {
   const { workspaceId } = useParams();
   const user = useCurrentUser();
   const sections = useNavSections();
+  const { data: visitors } = useGetAllVisitorsQuery({
+    enabled: Boolean(workspaceId),
+  });
+  const live = useSocketConnected();
+  const { data: conversations } = useGetAllConversationsQuery({
+    enabled: Boolean(workspaceId),
+    refetchInterval: live ? false : 10_000,
+  });
   const badges = {
-    unread: useUnreadConversationCount(),
-    live: useLiveVisitorCount(),
+    unread: countUnread(conversations),
+    // All visitors; how many are online is shown on the Visitors page.
+    visitors: visitors?.length ?? 0,
   };
 
   return (

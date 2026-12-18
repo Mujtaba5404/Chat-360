@@ -18,20 +18,16 @@ import {
   IconFlag,
   IconLayoutSidebarRight,
   IconLink,
-  IconMail,
   IconRefresh,
   IconUserCircle,
-  IconUserOff,
+  IconUserMinus,
 } from "@tabler/icons-react";
 import StatusBadge from "../../components/StatusBadge";
 import UserAvatar from "../../components/UserAvatar";
 import { PRIORITY_META, PRIORITY_OPTIONS } from "../../constants/STATUS";
-import {
-  assignConversation,
-  markConversationUnread,
-  setConversationPriority,
-  setConversationStatus,
-} from "../../api/chat";
+import { STATUS_TO_API } from "../../constants/CONVERSATION";
+import { useUpdateConversationMutation } from "../../api/conversation";
+import useWorkspacePath from "../../hooks/useWorkspacePath";
 import classes from "./ConversationHeader.module.css";
 
 const ConversationHeader = ({
@@ -44,36 +40,28 @@ const ConversationHeader = ({
   contextOpen,
   onToggleContext,
 }) => {
+  const updateMutation = useUpdateConversationMutation();
+  const toWorkspace = useWorkspacePath();
   const priority = PRIORITY_META[conversation.priority];
   const resolved = conversation.status === "resolved";
-  const actor = currentUser.name;
+  const busy = updateMutation.isPending;
 
-  const assign = (agent) => {
-    assignConversation(conversation.id, agent, actor);
-    showNotification({
-      message: agent ? `Assigned to ${agent.name}` : "Conversation unassigned",
-    });
-  };
+  const update = (payload) =>
+    updateMutation.mutate({ id: conversation.id, ...payload });
 
-  const changeStatus = (status) => {
-    setConversationStatus(conversation.id, status, actor);
-    showNotification({
-      message:
-        status === "resolved" ? "Conversation resolved" : `Marked as ${status}`,
-    });
-  };
+  // The backend wants the assignment time along with the agent.
+  const assign = (agent) =>
+    update({ assignedTo: agent.id, assignedAt: new Date().toISOString() });
 
-  // Leave the conversation first, otherwise opening it would immediately mark it read again.
-  const markUnread = () => {
-    onBack();
-    markConversationUnread(conversation.id);
-  };
+  const unassign = () => update({ assignedTo: null });
+
+  const changeStatus = (status) => update({ status: STATUS_TO_API[status] });
 
   const copyLink = async () => {
     await navigator.clipboard.writeText(
-      `${window.location.origin}/chat/${conversation.id}`,
+      `${window.location.origin}${toWorkspace(`/chat/${conversation.id}`)}`,
     );
-    showNotification({ message: "Conversation link copied" });
+    showNotification({ title: "Conversation link copied", type: "success" });
   };
 
   return (
@@ -102,10 +90,13 @@ const ConversationHeader = ({
           />
         </Group>
         <Text size="xs" c="dimmed" truncate>
-          {contact.online
-            ? `Online · ${contact.currentPage ?? "browsing"}`
-            : "Offline"}{" "}
-          · {conversation.channel}
+          {[
+            contact.online ? "Online" : "Offline",
+            conversation.website,
+            conversation.subject,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </Text>
       </div>
 
@@ -115,6 +106,7 @@ const ConversationHeader = ({
             <Button
               variant="default"
               size="xs"
+              disabled={busy}
               leftSection={
                 assignee ? (
                   <UserAvatar name={assignee.name} size={18} />
@@ -153,6 +145,7 @@ const ConversationHeader = ({
                       <IconCheck size={14} />
                     )
                   }
+                  disabled={agent.id === conversation.assigneeId}
                   onClick={() => assign(agent)}
                 >
                   {agent.name}
@@ -160,12 +153,13 @@ const ConversationHeader = ({
                 </Menu.Item>
               ))}
             </ScrollArea.Autosize>
-            {assignee && (
+            {conversation.assigneeId && (
               <>
                 <Menu.Divider />
                 <Menu.Item
-                  leftSection={<IconUserOff size={14} />}
-                  onClick={() => assign(null)}
+                  color="red"
+                  leftSection={<IconUserMinus size={14} />}
+                  onClick={unassign}
                 >
                   Unassign
                 </Menu.Item>
@@ -210,20 +204,12 @@ const ConversationHeader = ({
                     <IconCheck size={14} />
                   )
                 }
-                onClick={() =>
-                  setConversationPriority(conversation.id, option.value)
-                }
+                disabled={conversation.priority === option.value}
+                onClick={() => update({ priority: option.value })}
               >
                 {option.label}
               </Menu.Item>
             ))}
-            <Menu.Divider />
-            <Menu.Item
-              disabled={!conversation.priority}
-              onClick={() => setConversationPriority(conversation.id, null)}
-            >
-              No priority
-            </Menu.Item>
           </Menu.Dropdown>
         </Menu>
 
@@ -232,6 +218,7 @@ const ConversationHeader = ({
             size="xs"
             variant={resolved ? "default" : "filled"}
             color={resolved ? undefined : "green"}
+            loading={busy}
             leftSection={
               resolved ? (
                 <IconRefresh size={14} />
@@ -286,12 +273,6 @@ const ConversationHeader = ({
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>
-            <Menu.Item
-              leftSection={<IconMail size={14} />}
-              onClick={markUnread}
-            >
-              Mark as unread
-            </Menu.Item>
             <Menu.Item leftSection={<IconLink size={14} />} onClick={copyLink}>
               Copy link
             </Menu.Item>

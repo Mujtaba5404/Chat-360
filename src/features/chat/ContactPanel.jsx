@@ -1,6 +1,7 @@
 import {
   Accordion,
   ActionIcon,
+  Anchor,
   Badge,
   Group,
   Select,
@@ -10,15 +11,15 @@ import {
 } from "@mantine/core";
 import {
   IconBrowser,
-  IconBuilding,
   IconClock,
   IconDeviceDesktop,
   IconDeviceMobile,
+  IconLanguage,
+  IconLink,
   IconMail,
   IconMapPin,
   IconPhone,
   IconPointer,
-  IconWorldWww,
   IconX,
 } from "@tabler/icons-react";
 import CopyAction from "../../components/CopyAction";
@@ -27,50 +28,45 @@ import StatusBadge from "../../components/StatusBadge";
 import UserAvatar from "../../components/UserAvatar";
 import useNow from "../../hooks/useNow";
 import formatListTime from "../../utils/formatListTime";
-import { useTeams } from "../../api/workspace";
+import pluralize from "../../utils/pluralize";
 import { PRIORITY_OPTIONS } from "../../constants/STATUS";
-import {
-  assignConversation,
-  getLastActivity,
-  getLastMessage,
-  setConversationPriority,
-} from "../../api/chat";
+import { countryName, referrerHost } from "../../constants/VISITOR";
+import { useUpdateConversationMutation } from "../../api/conversation";
 import classes from "./ContactPanel.module.css";
 
-const localTime = (timezone, now) => {
-  if (!timezone) return null;
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: timezone,
-  }).format(now);
-};
+const MOBILE = /mobile|tablet|phone/i;
 
-/** Right-hand customer context: conversation settings, profile, device and history. */
+/** A page URL as a link, or null so PropertyList shows its placeholder. */
+const pageLink = (url) =>
+  url ? (
+    <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" truncate>
+      {url}
+    </Anchor>
+  ) : null;
+
+/** Right-hand visitor context: conversation settings, contact, device and history. */
 const ContactPanel = ({
   conversation,
   contact,
   history,
   agents,
-  currentUser,
   onOpenConversation,
   onClose,
 }) => {
-  const teams = useTeams();
   const now = useNow();
-  const DeviceIcon =
-    contact.device === "Mobile" ? IconDeviceMobile : IconDeviceDesktop;
+  const updateMutation = useUpdateConversationMutation();
+  const DeviceIcon = MOBILE.test(contact.device ?? "")
+    ? IconDeviceMobile
+    : IconDeviceDesktop;
 
-  const assign = (agentId) => {
-    const agent = agents.find((a) => a.id === agentId) ?? null;
-    assignConversation(conversation.id, agent, currentUser.name);
-  };
+  const update = (payload) =>
+    updateMutation.mutate({ id: conversation.id, ...payload });
 
   return (
     <div className={classes.root}>
       <div className={classes.header}>
         <Text fw={600} size="sm">
-          Customer details
+          Visitor details
         </Text>
         <ActionIcon onClick={onClose} aria-label="Close details">
           <IconX size={16} />
@@ -89,13 +85,13 @@ const ContactPanel = ({
               {contact.name}
             </Text>
             <Text size="xs" c="dimmed" truncate>
-              {contact.company || "No company"}
+              {conversation.website ?? "Unknown website"}
             </Text>
             <Group gap={6} mt={6}>
               <StatusBadge status={contact.online ? "online" : "offline"} />
-              {contact.attributes.Plan && (
-                <Badge variant="light">{contact.attributes.Plan}</Badge>
-              )}
+              <Badge variant="light" color={contact.email ? "teal" : "gray"}>
+                {contact.email ? "Identified" : "Anonymous"}
+              </Badge>
             </Group>
           </div>
         </div>
@@ -122,34 +118,54 @@ const ContactPanel = ({
                     label: agent.name,
                   }))}
                   value={conversation.assigneeId}
-                  onChange={assign}
+                  // Clearing the field unassigns the conversation.
+                  onChange={(agentId) =>
+                    agentId !== conversation.assigneeId &&
+                    update(
+                      agentId
+                        ? {
+                            assignedTo: agentId,
+                            assignedAt: new Date().toISOString(),
+                          }
+                        : { assignedTo: null },
+                    )
+                  }
+                  allowDeselect={false}
                   clearable
                   searchable
+                  disabled={updateMutation.isPending}
                   size="xs"
                 />
                 <Select
                   label="Priority"
-                  placeholder="No priority"
                   data={PRIORITY_OPTIONS}
                   value={conversation.priority}
-                  onChange={(value) =>
-                    setConversationPriority(conversation.id, value)
+                  onChange={(priority) =>
+                    priority &&
+                    priority !== conversation.priority &&
+                    update({ priority })
                   }
-                  clearable
+                  allowDeselect={false}
+                  disabled={updateMutation.isPending}
                   size="xs"
                 />
                 <PropertyList
                   items={[
+                    { label: "Subject", value: conversation.subject },
                     {
-                      label: "Team",
-                      value: teams.find((t) => t.id === conversation.team)
-                        ?.name,
+                      label: "Started on",
+                      value: pageLink(conversation.startedPage),
                     },
-                    { label: "Channel", value: conversation.channel },
+                    {
+                      label: "Messages",
+                      value: String(conversation.messageCount),
+                    },
                     {
                       label: "Tags",
                       value: conversation.tags.length
-                        ? conversation.tags.map((tag) => `#${tag}`).join("  ")
+                        ? conversation.tags
+                            .map((tag) => `#${tag.title ?? tag}`)
+                            .join("  ")
                         : null,
                     },
                   ]}
@@ -177,21 +193,14 @@ const ContactPanel = ({
                   },
                   { label: "Phone", icon: IconPhone, value: contact.phone },
                   {
-                    label: "Company",
-                    icon: IconBuilding,
-                    value: contact.company,
-                  },
-                  {
                     label: "Location",
                     icon: IconMapPin,
-                    value: [contact.city, contact.country]
-                      .filter(Boolean)
-                      .join(", "),
+                    value: countryName(contact.country),
                   },
                   {
-                    label: "Local time",
-                    icon: IconClock,
-                    value: localTime(contact.timezone, now),
+                    label: "Language",
+                    icon: IconLanguage,
+                    value: contact.language,
                   },
                 ]}
               />
@@ -199,10 +208,20 @@ const ContactPanel = ({
           </Accordion.Item>
 
           <Accordion.Item value="device">
-            <Accordion.Control>Browser & device</Accordion.Control>
+            <Accordion.Control>Session & device</Accordion.Control>
             <Accordion.Panel>
               <PropertyList
                 items={[
+                  {
+                    label: contact.online ? "Current page" : "Last page",
+                    icon: IconPointer,
+                    value: pageLink(contact.currentPage),
+                  },
+                  {
+                    label: "Referrer",
+                    icon: IconLink,
+                    value: referrerHost(contact.referrer),
+                  },
                   {
                     label: "Browser",
                     icon: IconBrowser,
@@ -211,17 +230,17 @@ const ContactPanel = ({
                   {
                     label: "OS",
                     icon: DeviceIcon,
-                    value: `${contact.os} · ${contact.device}`,
+                    value:
+                      [contact.os, contact.device].filter(Boolean).join(" · ") ||
+                      null,
                   },
                   {
-                    label: "IP address",
-                    icon: IconWorldWww,
-                    value: contact.ip,
-                  },
-                  {
-                    label: "Current page",
-                    icon: IconPointer,
-                    value: contact.online ? contact.currentPage : null,
+                    label: "Sessions",
+                    icon: IconClock,
+                    value:
+                      contact.sessionCount != null
+                        ? pluralize(contact.sessionCount, "session")
+                        : null,
                   },
                 ]}
               />
@@ -244,11 +263,13 @@ const ContactPanel = ({
                       <Group justify="space-between" wrap="nowrap" gap="xs">
                         <StatusBadge status={item.status} size="xs" />
                         <Text size="xs" c="dimmed">
-                          {formatListTime(getLastActivity(item), now)}
+                          {formatListTime(item.lastActivityAt, now)}
                         </Text>
                       </Group>
                       <Text size="xs" lineClamp={2} mt={4}>
-                        {getLastMessage(item)?.body}
+                        {item.last?.body ||
+                          item.subject ||
+                          pluralize(item.messageCount, "message")}
                       </Text>
                     </UnstyledButton>
                   ))}

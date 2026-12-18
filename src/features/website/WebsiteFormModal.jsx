@@ -18,15 +18,9 @@ const WebsiteFormModal = ({ website, onClose, onCreated }) => {
   const updateMutation = useUpdateWebsiteMutation();
   const form = useForm({
     initialValues: toWebsiteValues(website),
-    validate: {
-      title: (value) => (value.trim() ? null : "Website name is required"),
-      domain: rules.domain,
-      allowedDomains: (values) =>
-        values.map(rules.domain).find(Boolean) ? "Enter valid domains" : null,
-    },
   });
 
-  // A domain typed but not yet confirmed with Enter still counts on submit.
+
   const [pendingDomain, setPendingDomain] = useState("");
 
   const submit = form.onSubmit((values) => {

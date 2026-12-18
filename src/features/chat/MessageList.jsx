@@ -1,9 +1,8 @@
-import { Text, Tooltip } from "@mantine/core";
+import { Loader, Text, Tooltip } from "@mantine/core";
 import {
   IconCheck,
   IconChecks,
   IconFileText,
-  IconLock,
   IconPhoto,
 } from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
@@ -38,18 +37,22 @@ const DELIVERY = {
 const Attachments = ({ items }) => {
   return (
     <div className={classes.attachments}>
-      {items.map((file) => {
-        const Icon = file.type === "image" ? IconPhoto : IconFileText;
+      {items.map((file, index) => {
+        const name = file.name ?? file.originalName ?? "File";
+        const isImage = /^image\//.test(file.mimeType ?? file.type ?? "");
+        const Icon = isImage || file.type === "image" ? IconPhoto : IconFileText;
         return (
-          <div key={file.name} className={classes.attachment}>
+          <div key={file._id ?? `${name}-${index}`} className={classes.attachment}>
             <Icon size={16} stroke={1.75} />
             <div className={classes.attachmentText}>
               <Text size="xs" fw={500} truncate>
-                {file.name}
+                {name}
               </Text>
-              <Text size="xs" c="dimmed">
-                {formatBytes(file.size, 1)}
-              </Text>
+              {file.size > 0 && (
+                <Text size="xs" c="dimmed">
+                  {formatBytes(file.size, 1)}
+                </Text>
+              )}
             </div>
           </div>
         );
@@ -57,17 +60,6 @@ const Attachments = ({ items }) => {
     </div>
   );
 };
-
-const withMentions = (text) =>
-  text.split(/(@\w+)/g).map((part, index) =>
-    index % 2 ? (
-      <strong key={index} className={classes.mention}>
-        {part}
-      </strong>
-    ) : (
-      part
-    ),
-  );
 
 /** Builds render rows: day separators + messages flagged with grouping info. */
 const buildRows = (messages) => {
@@ -101,14 +93,14 @@ const buildRows = (messages) => {
   return rows;
 };
 
-const MessageList = ({ messages, contact, userById }) => {
+const MessageList = ({ messages, loading, contact, userById, visitorTyping }) => {
   const scrollRef = useRef(null);
 
   // Keep the newest message in view when messages are added.
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, visitorTyping]);
 
   return (
     <div
@@ -118,6 +110,11 @@ const MessageList = ({ messages, contact, userById }) => {
       aria-label={`Conversation with ${contact.name}`}
     >
       <div className={classes.thread}>
+        {loading && (
+          <div className={classes.event}>
+            <Loader size="xs" />
+          </div>
+        )}
         {buildRows(messages).map((row) => {
           if (row.kind === "day") {
             return (
@@ -137,29 +134,12 @@ const MessageList = ({ messages, contact, userById }) => {
             );
           }
 
-          if (message.type === "note") {
-            const author = userById.get(message.authorId);
-            return (
-              <div
-                key={row.id}
-                className={classes.note}
-                data-first={first || undefined}
-              >
-                <div className={classes.noteHeader}>
-                  <IconLock size={12} />
-                  Private note · {author?.name ?? "Agent"} ·{" "}
-                  {formatTime(message.createdAt)}
-                </div>
-                <div className={classes.text}>{withMentions(message.body)}</div>
-                {message.attachments?.length > 0 && (
-                  <Attachments items={message.attachments} />
-                )}
-              </div>
-            );
-          }
-
           const outgoing = message.type === "outgoing";
-          const author = outgoing ? userById.get(message.authorId) : contact;
+          const authorName = outgoing
+            ? (message.authorName ??
+              userById.get(message.authorId)?.name ??
+              "Agent")
+            : contact.name;
           const delivery = DELIVERY[message.status];
 
           return (
@@ -170,12 +150,12 @@ const MessageList = ({ messages, contact, userById }) => {
               data-first={first || undefined}
             >
               <div className={classes.avatarSlot}>
-                {last && <UserAvatar name={author?.name} size={28} />}
+                {last && <UserAvatar name={authorName} size={28} />}
               </div>
               <div className={classes.content}>
                 {first && (
                   <Text size="xs" c="dimmed" className={classes.author}>
-                    {author?.name}
+                    {authorName}
                   </Text>
                 )}
                 {message.body && (
@@ -208,6 +188,11 @@ const MessageList = ({ messages, contact, userById }) => {
             </div>
           );
         })}
+        {visitorTyping && (
+          <div className={classes.event} aria-live="polite">
+            {contact.name} is typing…
+          </div>
+        )}
       </div>
     </div>
   );

@@ -87,10 +87,13 @@ export const workspaceColor = (workspace) =>
     ? workspace.settings.color
     : WORKSPACE.DEFAULTS.color;
 
-/** Where the workspace's image is served. */
-export const workspaceImagePath = (workspace) => uploadPath(workspace?.image);
+/**
+ * Where the workspace's image is served. GET /:slug returns it as `avatar`, a file
+ * record; the login response's `avatar` is only the file id, so it has no path.
+ */
+export const workspaceImagePath = (workspace) => uploadPath(workspace?.avatar);
 
-export const workspaceImageUrl = (workspace) => uploadUrl(workspace?.image);
+export const workspaceImageUrl = (workspace) => uploadUrl(workspace?.avatar);
 
 export const industryLabel = (value) =>
   WORKSPACE.INDUSTRIES.find((item) => item.value === value)?.label ?? value;

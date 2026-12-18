@@ -7,11 +7,13 @@ import AppSidebar from "./AppSidebar";
 import BreadcrumbsProvider from "./BreadcrumbsProvider";
 import GlobalSearch from "../components/GlobalSearch";
 import ShortcutsModal from "../components/ShortcutsModal";
+import useChatSocket from "../hooks/useChatSocket";
 import { useWorkspaceAccent } from "../theme/accent";
 import classes from "./AppLayout.module.css";
 
 const AppLayout = () => {
   useWorkspaceAccent();
+  useChatSocket();
   const [collapsed, setCollapsed] = useLocalStorage({
     key: "cm-sidebar-collapsed",
     defaultValue: false,

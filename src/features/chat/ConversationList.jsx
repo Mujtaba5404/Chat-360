@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Avatar,
   EmptyState,
+  Loader,
   Menu,
   Text,
   Tooltip,
@@ -13,40 +14,31 @@ import {
   IconFlag,
   IconInbox,
   IconLayoutSidebarLeftExpand,
-  IconLock,
-  IconPaperclip,
 } from "@tabler/icons-react";
 import SearchInput from "../../components/SearchInput";
 import UserAvatar from "../../components/UserAvatar";
 import useNow from "../../hooks/useNow";
 import formatListTime from "../../utils/formatListTime";
+import pluralize from "../../utils/pluralize";
 import { PRIORITY_META } from "../../constants/STATUS";
 import { SORT_OPTIONS } from "./inbox";
-import { getLastActivity, getLastMessage } from "../../api/chat";
 import classes from "./ConversationList.module.css";
 
-const preview = (message) => {
-  if (!message) return "";
-  if (message.type === "note") return "Note: " + message.body;
-  if (message.type === "event") return message.body;
-  const body =
-    message.body ||
-    (message.attachments?.length
-      ? `Sent ${message.attachments.length} attachment(s)`
-      : "");
-  return message.type === "outgoing" ? `You: ${body}` : body;
+/** The latest message when the backend sends it, else the subject or the count. */
+const preview = (conversation) => {
+  const { last } = conversation;
+  if (last?.body) return last.fromAgent ? `Agent: ${last.body}` : last.body;
+  if (conversation.subject) return conversation.subject;
+  return conversation.messageCount
+    ? pluralize(conversation.messageCount, "message")
+    : "No messages yet";
 };
 
-const ConversationItem = ({
-  conversation,
-  contact,
-  assignee,
-  active,
-  now,
-  onSelect,
-}) => {
-  const last = getLastMessage(conversation);
-  const priority = PRIORITY_META[conversation.priority];
+const ConversationItem = ({ conversation, assignee, active, now, onSelect }) => {
+  const { contact } = conversation;
+  // Normal is the default, so only the levels that stand out get a flag.
+  const priority =
+    conversation.priority !== "normal" && PRIORITY_META[conversation.priority];
   const unread = conversation.unread > 0;
 
   return (
@@ -65,10 +57,10 @@ const ConversationItem = ({
       <div className={classes.body}>
         <div className={classes.row}>
           <Text size="sm" fw={unread ? 600 : 500} truncate>
-            {contact?.name}
+            {contact?.name ?? "Visitor"}
           </Text>
           <Text size="xs" c="dimmed" className={classes.time}>
-            {formatListTime(getLastActivity(conversation), now)}
+            {formatListTime(conversation.lastActivityAt, now)}
           </Text>
         </div>
         <div className={classes.row}>
@@ -78,13 +70,7 @@ const ConversationItem = ({
             truncate
             className={classes.preview}
           >
-            {last?.type === "note" && (
-              <IconLock size={11} className={classes.inlineIcon} />
-            )}
-            {last?.attachments?.length > 0 && (
-              <IconPaperclip size={11} className={classes.inlineIcon} />
-            )}
-            {preview(last)}
+            {preview(conversation)}
           </Text>
           {unread && (
             <span className={classes.unread}>{conversation.unread}</span>
@@ -100,7 +86,9 @@ const ConversationItem = ({
               {priority.label}
             </span>
           )}
-          <span className={classes.channel}>{conversation.channel}</span>
+          {conversation.website && (
+            <span className={classes.channel}>{conversation.website}</span>
+          )}
           {assignee ? (
             <Tooltip label={`Assigned to ${assignee.name}`}>
               <Avatar
@@ -123,7 +111,7 @@ const ConversationItem = ({
 const ConversationList = ({
   title,
   conversations,
-  contactById,
+  loading,
   userById,
   selectedId,
   onSelect,
@@ -178,12 +166,15 @@ const ConversationList = ({
         />
       </div>
       <div className={classes.list}>
-        {conversations.length ? (
+        {loading ? (
+          <div className={classes.empty}>
+            <Loader size="sm" />
+          </div>
+        ) : conversations.length ? (
           conversations.map((conversation) => (
             <ConversationItem
               key={conversation.id}
               conversation={conversation}
-              contact={contactById.get(conversation.contactId)}
               assignee={userById.get(conversation.assigneeId)}
               active={conversation.id === selectedId}
               now={now}

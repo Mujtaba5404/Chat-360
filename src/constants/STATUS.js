@@ -35,7 +35,7 @@ export const STATUS_META = {
 export const PRIORITY_META = {
   urgent: { label: "Urgent", color: semantic.danger },
   high: { label: "High", color: "orange" },
-  medium: { label: "Medium", color: semantic.warning },
+  normal: { label: "Normal", color: semantic.neutral },
   low: { label: "Low", color: semantic.neutral },
 };
 

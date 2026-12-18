@@ -47,7 +47,6 @@ const GeneralSettings = () => {
   return (
     <Stack gap="lg">
       <SettingsForm
-        // Re-seed the form whenever the saved record changes.
         key={workspace.updatedAt}
         title="General"
         description={

@@ -1,18 +1,32 @@
-import { Center, Drawer, EmptyState, Kbd, Text } from "@mantine/core";
+import { Center, Drawer, EmptyState, Kbd, Loader, Text } from "@mantine/core";
 import {
   useDisclosure,
   useHotkeys,
   useLocalStorage,
   useMediaQuery,
 } from "@mantine/hooks";
-import { showNotification } from "../notifications/showNotification";
 import { IconMessages } from "@tabler/icons-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import useWorkspacePath from "../hooks/useWorkspacePath";
 import useFilters from "../hooks/useFilters";
-import { useAssignableAgents, useCurrentUser, usersStore } from "../api/user";
-import { useGetWorkspaceQuery, useTeams } from "../api/workspace";
+import { useCurrentUser } from "../api/user";
+import { useGetWorkspaceQuery } from "../api/workspace";
+import { useGetAllMembershipsQuery } from "../api/membership";
+import {
+  useGetAllConversationsQuery,
+  useUpdateConversationMutation,
+} from "../api/conversation";
+import {
+  useCreateMessageMutation,
+  useGetAllMessagesQuery,
+} from "../api/message";
+import { useSocketConnected, useVisitorTyping } from "../libs/socket";
+import {
+  personName,
+  toConversation,
+  toThread,
+} from "../constants/CONVERSATION";
 import ContactPanel from "../features/chat/ContactPanel";
 import ConversationComposer from "../features/chat/ConversationComposer";
 import ConversationHeader from "../features/chat/ConversationHeader";
@@ -26,14 +40,12 @@ import {
   matchesQuery,
   sortConversations,
 } from "../features/chat/inbox";
-import {
-  markConversationRead,
-  sendMessage,
-  setConversationStatus,
-  useContacts,
-  useConversations,
-} from "../api/chat";
 import classes from "./ChatPage.module.css";
+
+const NO_ITEMS = [];
+// While the socket is down, the inbox polls instead.
+const LIST_POLL_MS = 10_000;
+const THREAD_POLL_MS = 4_000;
 
 const ChatPage = () => {
   const { filters, setFilters } = useFilters();
@@ -44,11 +56,19 @@ const ChatPage = () => {
   const location = useLocation();
   const user = useCurrentUser();
   const { data: workspace } = useGetWorkspaceQuery(workspaceId);
-  const teams = useTeams();
-  const conversations = useConversations();
-  const contacts = useContacts();
-  const users = usersStore.useItems();
-  const agents = useAssignableAgents();
+  const live = useSocketConnected();
+  const { data: rawConversations = NO_ITEMS, isLoading } =
+    useGetAllConversationsQuery({
+      refetchInterval: live ? false : LIST_POLL_MS,
+    });
+  const { data: memberships = NO_ITEMS } = useGetAllMembershipsQuery();
+  const { data: rawMessages, isLoading: messagesLoading } =
+    useGetAllMessagesQuery(conversationId, {
+      refetchInterval: live ? false : THREAD_POLL_MS,
+    });
+  const createMessage = useCreateMessageMutation();
+  const updateConversation = useUpdateConversationMutation();
+  const visitorTyping = useVisitorTyping(conversationId);
 
   const inbox = inboxParam ?? "all";
   const status = statusParam ?? "open";
@@ -71,42 +91,56 @@ const ChatPage = () => {
   const contextOpen = isWide ? panelPinned : drawerOpened;
   const setContextOpen = isWide ? setPanelPinned : setDrawerOpened;
 
-  const contactById = useMemo(
-    () => new Map(contacts.map((c) => [c.id, c])),
-    [contacts],
+  const conversations = useMemo(
+    () => rawConversations.map(toConversation),
+    [rawConversations],
   );
-  const userById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
+
+  // Workspace members can be assigned; the signed-in agent is always one of them.
+  const agents = useMemo(() => {
+    const members = memberships
+      .filter((membership) => membership.user?._id)
+      .map((membership) => ({
+        id: membership.user._id,
+        name:
+          personName(membership.user.name) ?? membership.user.email ?? "Member",
+        email: membership.user.email,
+      }));
+    if (user && !members.some((member) => member.id === user.id))
+      members.unshift({
+        id: user.id,
+        name: personName(user.name) ?? user.email,
+        email: user.email,
+      });
+    return members;
+  }, [memberships, user]);
+  const userById = useMemo(
+    () => new Map(agents.map((agent) => [agent.id, agent])),
+    [agents],
+  );
 
   const inInbox = useMemo(
-    () => conversations.filter((c) => matchesInbox(c, inbox, user.id)),
-    [conversations, inbox, user.id],
+    () => conversations.filter((c) => matchesInbox(c, inbox, user?.id)),
+    [conversations, inbox, user?.id],
   );
   const visible = useMemo(
     () =>
       sortConversations(
-        inInbox.filter(
-          (c) =>
-            c.status === status &&
-            matchesQuery(c, contactById.get(c.contactId), query),
-        ),
+        inInbox.filter((c) => c.status === status && matchesQuery(c, query)),
         sort,
       ),
-    [inInbox, status, query, sort, contactById],
+    [inInbox, status, query, sort],
   );
 
   const inboxCounts = useMemo(() => {
     const active = conversations.filter((c) => c.status !== "resolved");
-    const ids = [
-      ...INBOX_VIEWS.map((v) => v.id),
-      ...teams.map((t) => `team:${t.id}`),
-    ];
     return Object.fromEntries(
-      ids.map((id) => [
-        id,
-        active.filter((c) => matchesInbox(c, id, user.id)).length,
+      INBOX_VIEWS.map((view) => [
+        view.id,
+        active.filter((c) => matchesInbox(c, view.id, user?.id)).length,
       ]),
     );
-  }, [conversations, teams, user.id]);
+  }, [conversations, user?.id]);
   const statusCounts = Object.fromEntries(
     STATUS_VIEWS.map((s) => [
       s.id,
@@ -115,17 +149,16 @@ const ChatPage = () => {
   );
 
   const selected = conversations.find((c) => c.id === conversationId);
-  const contact = selected && contactById.get(selected.contactId);
+  const contact = selected?.contact;
+  const messages = useMemo(
+    () => (selected ? toThread(rawMessages, selected.id) : NO_ITEMS),
+    [rawMessages, selected],
+  );
   const history = selected
     ? conversations.filter(
         (c) => c.contactId === selected.contactId && c.id !== selected.id,
       )
-    : [];
-
-  // Opening a conversation marks it read (sync with the external store, keyed on selection only).
-  useEffect(() => {
-    if (conversationId) markConversationRead(conversationId);
-  }, [conversationId]);
+    : NO_ITEMS;
 
   const open = (id) =>
     navigate({ pathname: toWorkspace(`/chat/${id}`), search: location.search });
@@ -144,20 +177,23 @@ const ChatPage = () => {
     ["k", () => step(-1)],
   ]);
 
-  const handleSend = (message, resolve) => {
-    sendMessage(selected.id, { ...message, authorId: user.id });
-    if (!message.note && selected.status === "resolved" && !resolve)
-      setConversationStatus(selected.id, "open", user.name);
-    if (resolve) {
-      setConversationStatus(selected.id, "resolved", user.name);
-      showNotification({ message: "Reply sent and conversation resolved" });
-    }
+  const handleSend = (content, resolve) => {
+    const id = selected.id;
+    const wasResolved = selected.status === "resolved";
+    createMessage.mutate(
+      { conversation: id, content },
+      {
+        onSuccess: () => {
+          if (resolve) updateConversation.mutate({ id, status: "closed" });
+          // A reply reopens a resolved conversation.
+          else if (wasResolved) updateConversation.mutate({ id, status: "open" });
+        },
+      },
+    );
   };
 
   const inboxTitle =
-    INBOX_VIEWS.find((v) => v.id === inbox)?.label ??
-    teams.find((t) => `team:${t.id}` === inbox)?.name ??
-    "Conversations";
+    INBOX_VIEWS.find((v) => v.id === inbox)?.label ?? "Conversations";
   const statusLabel = STATUS_VIEWS.find((s) => s.id === status)?.label;
 
   const inboxNav = (
@@ -184,11 +220,28 @@ const ChatPage = () => {
       contact={contact}
       history={history}
       agents={agents}
-      currentUser={user}
       onOpenConversation={open}
       onClose={() => setContextOpen(false)}
     />
   );
+
+  const emptyConversation = () => {
+    if (conversationId && isLoading)
+      return <Loader size="sm" />;
+    return (
+      <EmptyState
+        size="sm"
+        withIndicatorBackground
+        icon={<IconMessages size={20} />}
+        title={conversationId ? "Conversation not found" : "Select a conversation"}
+        description={
+          <Text size="sm" c="dimmed" component="span">
+            Use <Kbd>J</Kbd> and <Kbd>K</Kbd> to move between conversations.
+          </Text>
+        }
+      />
+    );
+  };
 
   return (
     <div
@@ -214,7 +267,7 @@ const ChatPage = () => {
         <ConversationList
           title={`${inboxTitle} · ${statusLabel}`}
           conversations={visible}
-          contactById={contactById}
+          loading={isLoading}
           userById={userById}
           selectedId={conversationId}
           onSelect={open}
@@ -241,9 +294,11 @@ const ChatPage = () => {
             />
             <MessageList
               key={selected.id}
-              messages={selected.messages}
+              messages={messages}
+              loading={messagesLoading}
               contact={contact}
               userById={userById}
+              visitorTyping={visitorTyping}
             />
             <ConversationComposer
               key={`composer-${selected.id}`}
@@ -251,27 +306,13 @@ const ChatPage = () => {
               contact={contact}
               currentUser={user}
               workspaceName={workspace?.title}
+              sending={createMessage.isPending}
               onSend={handleSend}
             />
           </>
         ) : (
           <Center h="100%" p="lg">
-            <EmptyState
-              size="sm"
-              withIndicatorBackground
-              icon={<IconMessages size={20} />}
-              title={
-                conversationId
-                  ? "Conversation not found"
-                  : "Select a conversation"
-              }
-              description={
-                <Text size="sm" c="dimmed" component="span">
-                  Use <Kbd>J</Kbd> and <Kbd>K</Kbd> to move between
-                  conversations.
-                </Text>
-              }
-            />
+            {emptyConversation()}
           </Center>
         )}
       </section>

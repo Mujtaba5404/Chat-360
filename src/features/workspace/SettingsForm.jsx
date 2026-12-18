@@ -4,13 +4,6 @@ import { useState } from "react";
 import { showNotification } from "../../notifications/showNotification";
 import SettingsSection from "../../components/SettingsSection";
 
-/**
- * Settings section bound to a form with dirty-aware Discard / Save actions.
- * `children` is a render function receiving the form instance.
- * `onSave` may return a promise (an API call): the form waits for it, and the API hook
- * shows its own toast. A synchronous `onSave` gets a local "saved" toast.
- * `readOnly` hides the actions for users who can't change these settings.
- */
 const SettingsForm = ({
   title,
   description,
@@ -33,7 +26,7 @@ const SettingsForm = ({
       try {
         await result;
       } catch {
-        return; // the API hook already reported the error; keep the edits
+        return; 
       } finally {
         setSaving(false);
       }

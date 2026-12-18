@@ -1,11 +1,8 @@
 import {
   ActionIcon,
   Button,
-  CloseButton,
-  FileButton,
   Menu,
   Popover,
-  SegmentedControl,
   SimpleGrid,
   Text,
   TextInput,
@@ -20,35 +17,36 @@ import {
   IconCircleCheck,
   IconInfoCircle,
   IconMoodSmile,
-  IconPaperclip,
   IconSearch,
   IconSend,
 } from "@tabler/icons-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import fillTemplate from "../../utils/fillTemplate";
-import formatBytes from "../../utils/formatBytes";
-import { emojis } from "../../mocks/conversations";
+import EMOJIS from "../../constants/EMOJIS";
 import {
   useGetAllCannedResponsesQuery,
   useRecordCannedUsageMutation,
 } from "../../api/cannedResponse";
 import { isVisibleTo, shortcutName } from "../../constants/CANNED_RESPONSE";
+import { emitTyping } from "../../libs/socket";
 import CannedResponsePicker from "./CannedResponsePicker";
 import classes from "./Composer.module.css";
 
 const MAX_PICKER_RESULTS = 8;
+// Typing stops being reported after this long without a keystroke.
+const TYPING_IDLE_MS = 3000;
 
 const ConversationComposer = ({
   conversation,
   contact,
   currentUser,
   workspaceName,
+  sending,
   onSend,
 }) => {
   const textareaRef = useRef(null);
-  const [mode, setMode] = useState("reply");
+  const typingTimer = useRef(null);
   const [text, setText] = useState("");
-  const [attachments, setAttachments] = useState([]);
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [buttonQuery, setButtonQuery] = useState(null); // non-null while the picker is opened from the toolbar
   const [activeIndex, setActiveIndex] = useState(0);
@@ -68,7 +66,6 @@ const ConversationComposer = ({
     [allResponses, auth?.id],
   );
 
-  const isNote = mode === "note";
   const slashQuery = slashDismissed ? undefined : text.match(/^\/(\S*)$/)?.[1];
   const pickerOpen = slashQuery !== undefined || buttonQuery !== null;
   const query = (buttonQuery ?? slashQuery ?? "").toLowerCase();
@@ -92,7 +89,35 @@ const ConversationComposer = ({
     agent_name: currentUser.name.split(" ")[0],
     company_name: workspaceName,
     customer_email: contact.email,
-    ticket_id: `#${conversation.id.replace(/\D/g, "").padStart(4, "0")}`,
+    ticket_id: `#${conversation.id.slice(-6).toUpperCase()}`,
+  };
+
+  const stopTyping = () => {
+    if (!typingTimer.current) return;
+    clearTimeout(typingTimer.current);
+    typingTimer.current = null;
+    emitTyping(conversation.id, false);
+  };
+
+  // Leaving the conversation ends the typing state.
+  useEffect(
+    () => () => {
+      if (typingTimer.current) {
+        clearTimeout(typingTimer.current);
+        emitTyping(conversation.id, false);
+      }
+    },
+    [conversation.id],
+  );
+
+  const reportTyping = (value) => {
+    if (!value.trim()) {
+      stopTyping();
+      return;
+    }
+    if (!typingTimer.current) emitTyping(conversation.id, true);
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(stopTyping, TYPING_IDLE_MS);
   };
 
   const focusAt = (position) =>
@@ -105,6 +130,7 @@ const ConversationComposer = ({
     setText(value);
     setSlashDismissed(false);
     setActiveIndex(0);
+    reportTyping(value);
   };
 
   const insertAtCursor = (snippet) => {
@@ -130,10 +156,12 @@ const ConversationComposer = ({
 
   const send = (resolve = false) => {
     const body = text.trim();
-    if (!body && !attachments.length) return;
-    onSend({ body, note: isNote, attachments }, resolve);
-    updateText("");
-    setAttachments([]);
+    if (!body || sending) return;
+    stopTyping();
+    onSend(body, resolve);
+    setText("");
+    setSlashDismissed(false);
+    setActiveIndex(0);
   };
 
   // Shared arrow / enter / escape handling for the picker (from the textarea or the picker search).
@@ -175,19 +203,11 @@ const ConversationComposer = ({
     }
   };
 
-  const addFiles = (files) =>
-    setAttachments((current) => [
-      ...current,
-      ...files.map((file) => ({
-        name: file.name,
-        size: file.size,
-        type: file.type.startsWith("image/") ? "image" : "file",
-      })),
-    ]);
+  const empty = !text.trim();
 
   return (
     <div className={classes.root}>
-      {conversation.status === "resolved" && !isNote && (
+      {conversation.status === "resolved" && (
         <Text size="xs" c="dimmed" className={classes.banner}>
           <IconInfoCircle size={14} /> This conversation is resolved. Sending a
           reply will reopen it.
@@ -206,22 +226,10 @@ const ConversationComposer = ({
         returnFocus
       >
         <Popover.Target>
-          <div className={classes.box} data-note={isNote || undefined}>
+          <div className={classes.box}>
             <div className={classes.boxHeader}>
-              <SegmentedControl
-                size="xs"
-                value={mode}
-                onChange={setMode}
-                data={[
-                  { value: "reply", label: "Reply" },
-                  { value: "note", label: "Private note" },
-                ]}
-                aria-label="Composer mode"
-              />
               <Text size="xs" c="dimmed" truncate className={classes.hint}>
-                {isNote
-                  ? "Only visible to your team · @mention teammates"
-                  : `Replying to ${contact.name}`}
+                Replying to {contact.name}
               </Text>
             </div>
 
@@ -234,33 +242,11 @@ const ConversationComposer = ({
               value={text}
               onChange={(event) => updateText(event.currentTarget.value)}
               onKeyDown={onTextareaKeyDown}
-              placeholder={isNote ? "Add a private note…" : "Write a reply…"}
-              aria-label={isNote ? "Private note" : "Reply message"}
+              onBlur={stopTyping}
+              placeholder="Write a reply…"
+              aria-label="Reply message"
               classNames={{ input: classes.input }}
             />
-
-            {attachments.length > 0 && (
-              <div className={classes.files}>
-                {attachments.map((file, index) => (
-                  <span key={`${file.name}-${index}`} className={classes.file}>
-                    <IconPaperclip size={12} />
-                    <span className={classes.fileName}>{file.name}</span>
-                    <Text span size="xs" c="dimmed">
-                      {formatBytes(file.size, 1)}
-                    </Text>
-                    <CloseButton
-                      size="xs"
-                      aria-label={`Remove ${file.name}`}
-                      onClick={() =>
-                        setAttachments((current) =>
-                          current.filter((_, i) => i !== index),
-                        )
-                      }
-                    />
-                  </span>
-                ))}
-              </div>
-            )}
 
             <div className={classes.toolbar}>
               <Popover
@@ -281,7 +267,7 @@ const ConversationComposer = ({
                 </Popover.Target>
                 <Popover.Dropdown p="xs">
                   <SimpleGrid cols={8} spacing={2}>
-                    {emojis.map((emoji) => (
+                    {EMOJIS.map((emoji) => (
                       <UnstyledButton
                         key={emoji}
                         className={classes.emoji}
@@ -298,16 +284,6 @@ const ConversationComposer = ({
                 </Popover.Dropdown>
               </Popover>
 
-              <FileButton onChange={addFiles} multiple>
-                {(props) => (
-                  <Tooltip label="Attach files">
-                    <ActionIcon {...props} aria-label="Attach files">
-                      <IconPaperclip size={16} stroke={1.75} />
-                    </ActionIcon>
-                  </Tooltip>
-                )}
-              </FileButton>
-
               <Tooltip label="Canned responses  /">
                 <ActionIcon
                   onClick={() => {
@@ -320,42 +296,36 @@ const ConversationComposer = ({
                 </ActionIcon>
               </Tooltip>
 
-              {/* <Text size="xs" c="dimmed" className={classes.keys}>
-                Enter to send · Shift + Enter for new line
-              </Text> */}
-
               <Button.Group ml="auto">
                 <Button
                   size="xs"
-                  color={isNote ? "yellow" : undefined}
                   leftSection={<IconSend size={14} />}
                   onClick={() => send()}
-                  disabled={!text.trim() && !attachments.length}
+                  disabled={empty}
+                  loading={sending}
                 >
-                  {isNote ? "Add note" : "Send"}
+                  Send
                 </Button>
-                {!isNote && (
-                  <Menu position="top-end" width={190}>
-                    <Menu.Target>
-                      <Button
-                        size="xs"
-                        px={6}
-                        aria-label="More send options"
-                        disabled={!text.trim() && !attachments.length}
-                      >
-                        <IconChevronUp size={14} />
-                      </Button>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item
-                        leftSection={<IconCircleCheck size={14} />}
-                        onClick={() => send(true)}
-                      >
-                        Send and resolve
-                      </Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
-                )}
+                <Menu position="top-end" width={190}>
+                  <Menu.Target>
+                    <Button
+                      size="xs"
+                      px={6}
+                      aria-label="More send options"
+                      disabled={empty || sending}
+                    >
+                      <IconChevronUp size={14} />
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item
+                      leftSection={<IconCircleCheck size={14} />}
+                      onClick={() => send(true)}
+                    >
+                      Send and resolve
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
               </Button.Group>
             </div>
           </div>

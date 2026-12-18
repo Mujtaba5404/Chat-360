@@ -11,8 +11,9 @@ import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ADMIN_NAV_LINKS, visibleNavLinks } from "../layouts/navigation";
 import useIsSuperAdmin from "../hooks/useIsSuperAdmin";
-import { getLastMessage, useContacts, useConversations } from "../api/chat";
+import { useGetAllConversationsQuery } from "../api/conversation";
 import { usersStore } from "../api/user";
+import { toConversation } from "../constants/CONVERSATION";
 import useWorkspacePath from "../hooks/useWorkspacePath";
 import UserAvatar from "./UserAvatar";
 
@@ -57,8 +58,9 @@ const GlobalSearch = () => {
   const navigate = useNavigate();
   const { workspaceId } = useParams();
   const toWorkspace = useWorkspacePath();
-  const conversations = useConversations();
-  const contacts = useContacts();
+  const { data: rawConversations } = useGetAllConversationsQuery({
+    enabled: Boolean(workspaceId),
+  });
   const users = usersStore.useItems();
   const isSuperAdmin = useIsSuperAdmin();
 
@@ -74,7 +76,6 @@ const GlobalSearch = () => {
       }));
 
     const go = (path) => () => navigate(toWorkspace(path));
-    const contactById = new Map(contacts.map((c) => [c.id, c]));
 
     // Users (the page, inviting, teammate profiles) is for super admins only.
     const groups = [
@@ -101,18 +102,16 @@ const GlobalSearch = () => {
       },
       {
         group: "Conversations",
-        actions: conversations
+        actions: (rawConversations ?? [])
+          .map(toConversation)
           .filter((c) => c.status !== "resolved")
-          .map((c) => {
-            const contact = contactById.get(c.contactId);
-            return {
-              id: `conversation-${c.id}`,
-              label: contact?.name ?? "Unknown contact",
-              description: getLastMessage(c)?.body,
-              leftSection: <UserAvatar name={contact?.name} size={24} />,
-              onClick: go(`/chat/${c.id}`),
-            };
-          }),
+          .map((c) => ({
+            id: `conversation-${c.id}`,
+            label: c.contact.name,
+            description: c.last?.body || c.subject || c.website,
+            leftSection: <UserAvatar name={c.contact.name} size={24} />,
+            onClick: go(`/chat/${c.id}`),
+          })),
       },
       {
         group: "Teammates",
@@ -132,8 +131,7 @@ const GlobalSearch = () => {
   }, [
     workspaceId,
     isSuperAdmin,
-    contacts,
-    conversations,
+    rawConversations,
     users,
     navigate,
     toWorkspace,

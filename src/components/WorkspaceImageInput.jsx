@@ -1,16 +1,12 @@
 import { Button, FileButton, Group, Input, Stack, Text } from "@mantine/core";
 import { IconUpload } from "@tabler/icons-react";
-import WORKSPACE from "../constants/WORKSPACE";
+import WORKSPACE, { workspaceImagePath } from "../constants/WORKSPACE";
 import useObjectUrl from "../hooks/useObjectUrl";
 import formatBytes from "../utils/formatBytes";
 import WorkspaceAvatar from "./WorkspaceAvatar";
 
 const LIMIT = formatBytes(WORKSPACE.IMAGE_MAX_BYTES);
 
-/**
- * Picks a new workspace image (`value` is the picked File, or null to keep the
- * current one). Shows the pick, or the saved image, as the workspace avatar.
- */
 const WorkspaceImageInput = ({
   workspace,
   title,
@@ -21,8 +17,8 @@ const WorkspaceImageInput = ({
   disabled,
 }) => {
   const preview = useObjectUrl(value);
+  const hasSaved = Boolean(workspaceImagePath(workspace));
 
-  // The avatar follows the unsaved name and color too.
   const shown = {
     ...workspace,
     title: title || workspace?.title,
@@ -48,7 +44,7 @@ const WorkspaceImageInput = ({
                   leftSection={<IconUpload size={14} />}
                   disabled={disabled}
                 >
-                  {workspace?.image || value ? "Change image" : "Upload image"}
+                  {hasSaved || value ? "Change image" : "Upload image"}
                 </Button>
               )}
             </FileButton>
@@ -60,7 +56,7 @@ const WorkspaceImageInput = ({
                 onClick={() => onChange(null)}
                 disabled={disabled}
               >
-                {workspace?.image ? "Keep current" : "Remove"}
+                {hasSaved ? "Keep current" : "Remove"}
               </Button>
             )}
           </Group>

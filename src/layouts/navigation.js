@@ -13,7 +13,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 
-// `badge` names a live count the sidebar shows next to the link.
+// `badge` names a count the sidebar shows next to the link.
 export const NAV_SECTIONS = [
   {
     label: "Inbox",
@@ -29,7 +29,7 @@ export const NAV_SECTIONS = [
         title: "Visitors",
         path: "/visitors",
         icon: IconRadar2,
-        badge: "live",
+        badge: "visitors",
         description: "Real-time website visitors",
       },
     ],

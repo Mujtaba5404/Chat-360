@@ -1,4 +1,3 @@
-/** Options and defaults for a website record (`/:slug/websites`). */
 const WEBSITE = {
   DEFAULTS: {
     title: "",
@@ -8,7 +7,7 @@ const WEBSITE = {
     enforceOriginCheck: true,
     collectVisitorLocation: true,
   },
-  // The statuses the backend accepts.
+
   STATUSES: [
     { value: "active", label: "Active" },
     { value: "pending", label: "Pending" },
@@ -21,14 +20,14 @@ const WEBSITE = {
   ],
 };
 
-/** "makeaboxes.com" or "http://x.com/path" → "https://makeaboxes.com" (origin only). */
+
 export const toOrigin = (value) => {
   const trimmed = value.trim().replace(/\/+$/, "");
   if (!trimmed) return "";
 
   try {
     const url = new URL(
-      /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`,
+      /^https?:\/\//i.test(trimmed) ? trimmed : `${trimmed}`,
     );
     return url.origin;
   } catch {
@@ -36,11 +35,11 @@ export const toOrigin = (value) => {
   }
 };
 
-/** "https://www.makeaboxes.com" → "www.makeaboxes.com" for display. */
+
 export const displayDomain = (value = "") =>
   value.replace(/^https?:\/\//i, "").replace(/\/$/, "");
 
-/** A website record → flat form values. */
+
 export const toWebsiteValues = (website) => ({
   title: website?.title ?? WEBSITE.DEFAULTS.title,
   domain: website?.domain ?? WEBSITE.DEFAULTS.domain,
@@ -54,7 +53,6 @@ export const toWebsiteValues = (website) => ({
     WEBSITE.DEFAULTS.collectVisitorLocation,
 });
 
-/** Flat form values → the body the websites API expects. */
 export const toWebsitePayload = (values, website) => ({
   title: values.title.trim(),
   domain: toOrigin(values.domain),
@@ -69,5 +67,4 @@ export const toWebsitePayload = (values, website) => ({
   },
   metadata: website?.metadata ?? {},
 });
-
 export default WEBSITE;

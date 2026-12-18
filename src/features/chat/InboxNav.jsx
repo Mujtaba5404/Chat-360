@@ -1,5 +1,4 @@
-import { ColorSwatch, UnstyledButton } from "@mantine/core";
-import { useTeams } from "../../api/workspace";
+import { UnstyledButton } from "@mantine/core";
 import { INBOX_VIEWS, STATUS_VIEWS } from "./inbox";
 import classes from "./InboxNav.module.css";
 
@@ -18,7 +17,7 @@ const NavButton = ({ active, onClick, icon, label, count }) => {
   );
 };
 
-/** Panel 1: inbox views, status filters and team inboxes. */
+/** Panel 1: inbox views and status filters. */
 const InboxNav = ({
   inbox,
   status,
@@ -27,8 +26,6 @@ const InboxNav = ({
   onInboxChange,
   onStatusChange,
 }) => {
-  const teams = useTeams();
-
   return (
     <nav className={classes.root} aria-label="Inboxes">
       <div className={classes.title}>Inbox</div>
@@ -54,28 +51,6 @@ const InboxNav = ({
           onClick={() => onStatusChange(id)}
         />
       ))}
-
-      <div className={classes.heading}>Team inboxes</div>
-      {teams.map((team) => {
-        const id = `team:${team.id}`;
-        return (
-          <NavButton
-            key={team.id}
-            label={team.name}
-            icon={
-              <ColorSwatch
-                color={`var(--mantine-color-${team.color}-6)`}
-                size={8}
-                withShadow={false}
-                className={classes.swatch}
-              />
-            }
-            count={inboxCounts[id]}
-            active={inbox === id}
-            onClick={() => onInboxChange(id)}
-          />
-        );
-      })}
     </nav>
   );
 };
